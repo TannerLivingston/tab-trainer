@@ -10,6 +10,7 @@
     "fetch-sounds": "node scripts/fetch-sounds.mjs",
     "demos": "node scripts/build-demos.mjs",
     "test": "vitest run",
+    "test:e2e": "node scripts/e2e.mjs",
     "check": "tsc --noEmit && vitest run"
   },
   "dependencies": {

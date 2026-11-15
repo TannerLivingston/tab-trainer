@@ -15,8 +15,19 @@ export interface FretNote {
 }
 
 export interface FretboardOptions {
-  labels: 'notes' | 'frets';
+  labels: 'notes' | 'frets' | 'intervals';
   lefty: boolean;
+}
+
+/** Scale tones drawn faintly behind the live notes. */
+export interface ScaleOverlay {
+  /** Pitch class → interval label (R, ♭3, 5…). */
+  degrees: Map<number, string>;
+  root: number;
+  /** Spelled note name for a pitch class. */
+  name: (pc: number) => string;
+  /** Only show this fret range (counted from the nut), e.g. one hand position. */
+  window: [number, number] | null;
 }
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -33,7 +44,11 @@ export class Fretboard {
   private svg: SVGSVGElement;
   private notesLayer: SVGGElement;
   private labels: string[] = [];
+  /** Open-string MIDI notes, highest first (empty if unknown). */
+  private tuning: number[] = [];
   private capo = 0;
+  private scale: ScaleOverlay | null = null;
+  private scaleLayer: SVGGElement;
   private readonly frets = 24;
   private readonly width = 1200;
   private readonly nutX = 66;
@@ -53,6 +68,7 @@ export class Fretboard {
   constructor(host: HTMLElement) {
     this.svg = el('svg', { class: 'fb-svg' });
     this.notesLayer = el('g', {});
+    this.scaleLayer = el('g', {});
     this.hitLayer = el('g', {});
     host.appendChild(this.svg);
     this.setup(['E', 'B', 'G', 'D', 'A', 'E'], 0);
@@ -60,7 +76,14 @@ export class Fretboard {
 
   setOptions(opts: Partial<FretboardOptions>) {
     this.opts = { ...this.opts, ...opts };
-    this.setup(this.labels, this.capo);
+    this.setup(this.labels, this.capo, this.tuning);
+  }
+
+  /** Show (or with null, hide) a scale's notes across the neck. */
+  setScale(scale: ScaleOverlay | null) {
+    this.scale = scale;
+    this.drawScale();
+    this.lastKey = '';
   }
 
   private mirror(x: number) {
@@ -82,9 +105,13 @@ export class Fretboard {
     return this.top + s * this.rowGap;
   }
 
-  /** @param labels string names from highest to lowest pitch */
-  setup(labels: string[], capo: number) {
+  /**
+   * @param labels string names from highest to lowest pitch
+   * @param tuning open-string MIDI notes in the same order (needed for scales and interval labels)
+   */
+  setup(labels: string[], capo: number, tuning: number[] = []) {
     this.labels = labels;
+    this.tuning = tuning.length === labels.length ? tuning : [];
     this.capo = capo;
     this.lastKey = '';
     const n = labels.length;
@@ -148,6 +175,10 @@ export class Fretboard {
       this.svg.append(g);
     }
 
+    this.scaleLayer = el('g', { class: 'fb-scale' });
+    this.svg.append(this.scaleLayer);
+    this.drawScale();
+
     this.notesLayer = el('g', {});
     this.svg.append(this.notesLayer);
 
@@ -174,9 +205,50 @@ export class Fretboard {
     const y = this.rowY(string);
     const g = el('g', { class: 'fb-tap' });
     g.append(el('circle', { cx: x, cy: y, r: 8.5 }));
-    g.append(this.label(x, y, this.opts.labels === 'frets' ? String(fret - this.capo) : name));
+    g.append(this.label(x, y, this.text(string, fret, name)));
     g.addEventListener('animationend', () => g.remove());
     this.svg.insertBefore(g, this.hitLayer);
+  }
+
+  /** Text for a spot (fret counted from the nut) in the current label mode. */
+  private text(string: number, fret: number, name: string) {
+    if (this.opts.labels === 'frets') return String(fret - this.capo);
+    if (this.opts.labels === 'intervals' && this.scale && this.tuning.length) {
+      const pc = (((this.tuning[string] + fret) % 12) + 12) % 12;
+      return this.scale.degrees.get(pc) ?? name;
+    }
+    return name;
+  }
+
+  private drawScale() {
+    this.scaleLayer.replaceChildren();
+    const scale = this.scale;
+    const n = this.labels.length;
+    if (!scale || !this.tuning.length) return;
+    const [lo, hi] = scale.window ?? [this.capo, this.frets];
+    if (scale.window) {
+      // Shade the hand position.
+      const a = lo === 0 ? this.mirror(this.nutX - 30) : this.fretX(lo - 1);
+      const b = this.fretX(Math.min(hi, this.frets));
+      this.scaleLayer.append(
+        el('rect', { x: Math.min(a, b), y: this.top - 9, width: Math.abs(b - a), height: this.rowY(n - 1) - this.top + 18, rx: 4, class: 'fb-window' }),
+      );
+    }
+    for (let s = 0; s < n; s++) {
+      for (let f = Math.max(lo, this.capo); f <= Math.min(hi, this.frets); f++) {
+        const pc = (((this.tuning[s] + f) % 12) + 12) % 12;
+        const degree = scale.degrees.get(pc);
+        if (!degree) continue;
+        const x = this.noteX(f);
+        const y = this.rowY(s);
+        const root = pc === scale.root;
+        const g = el('g', { class: `fb-sc${root ? ' fb-root' : ''}` });
+        g.append(el('circle', { cx: x, cy: y, r: 7 }));
+        const label = this.opts.labels === 'frets' ? String(f - this.capo) : this.opts.labels === 'intervals' ? degree : scale.name(pc);
+        g.append(this.label(x, y, label));
+        this.scaleLayer.append(g);
+      }
+    }
   }
 
   private label(x: number, y: number, s: string) {
@@ -197,7 +269,7 @@ export class Fretboard {
       if (fret > this.frets) return null;
       return { x: this.noteX(fret), y: this.rowY(note.string), fret };
     };
-    const text = (note: FretNote, fret: number) => (this.opts.labels === 'frets' ? String(fret - this.capo) : note.label);
+    const text = (note: FretNote, fret: number) => this.text(note.string, fret, note.label);
 
     // Upcoming notes first, so sounding notes draw on top when they share a spot.
     for (const note of upcoming) {

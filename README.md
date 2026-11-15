@@ -25,19 +25,31 @@ Open the URL Vite prints. Drop a file on the window, use **Open file**, or pick 
 - **Looping and practice:** drag-to-loop, section loops and saved loops. `1`/`2`/`4`/`8` loop that many bars from here, `⇧←`/`⇧→` shrink or grow the loop, and `⇧↑`/`⇧↓` step to the previous or next passage. A speed trainer raises the tempo each pass. Pin **bar notes** (`N`), which pop up as reminders during playback.
 - **Practice progress (`P`):** minutes per day and per song, a practice streak, and each passage's best full-pass speed over time, as charts plus a table. A daily-goal ring in the top bar fills as you practise.
 - **Alternate tunings:** pitch-shift playback ±12 semitones, or **re-tab** a track for another tuning (Standard, Drop D, E♭/D Standard, DADGAD, open tunings, 7-string, bass). Re-tabbing keeps every pitch and only changes the frets.
-- **Live fretboard:** shows the notes sounding now and dashed rings for what comes next. It can label notes by name or fret number, flip for left-handed players, and plays any note you click on it (string names give open-string references).
+- **Re-fingering:** play the same notes in one hand position (1–12) or with the least hand movement, for the whole track or just the looped bars. Ties stay put, and slides and hammer-ons stay on their string.
+- **Live fretboard:** shows the notes sounding now and dashed rings for what comes next. It can label notes by name, fret number or scale interval, flip for left-handed players, and plays any note you click on it (string names give open-string references).
+- **Scales on the neck:** major, minor, pentatonics, blues, Dorian, Mixolydian and harmonic minor behind the live notes, across the whole neck or one hand position. *Auto* detects the key of the loop or the section you're in (falling back to the whole song).
 - **Microphone:**
   - **Tuner (`U`):** shows the note, cents sharp or flat, and the nearest string.
-  - **Wait mode (`W`):** mutes your part and pauses at each of your notes until it hears you play it, tallying notes played in time against notes it had to wait for. Detection is monophonic, so any chord tone counts for a chord.
-- **Play along with a recording:** load an MP3/M4A of the song, tap Space on beat 1 of each bar to sync it (with ±5 s skips for long intros), then nudge. Loops and speed changes then apply to the real recording. GP8 files with embedded audio work the same way.
+  - **Wait mode (`W`):** mutes your part and pauses at each of your notes until it hears you play it, tallying notes played in time against notes it had to wait for. Chords are checked whole (every chord tone, one may be missing from big chords) or, if you prefer, any note counts. It can also listen to a **MIDI instrument** or MIDI guitar pickup (Chrome, Edge, Firefox).
+- **Play along with a recording:** load an MP3/M4A of the song and it's **synced automatically**: the app finds where bar 1 starts and follows the band if it speeds up or slows down. Or tap Space on beat 1 of each bar (with ±5 s skips for long intros), then nudge. Loops and speed changes then apply to the real recording. GP8 files with embedded audio work the same way.
 - **Phones and tablets:** a responsive layout with touch-sized controls, plus **music-stand mode**: full screen, just the sheet and a floating transport. The screen stays awake while playing. The installed app respects the notch and home indicator. (On iPhone the ring/silent switch mutes playback, as for most web audio.)
 - **Accessibility:** keyboard-operable throughout, labelled controls, proper dialogs, and 4.5:1 text contrast in both themes. It honours reduced-motion, and axe-core reports zero violations.
 - **Foot pedals:** Bluetooth page turners default to PageUp = back to loop start and PageDown = play/pause; either pedal can be re-taught and re-assigned in Display options.
 - **Installable and offline:** a web app manifest plus a service worker, so once installed it opens offline with your recent songs and the sound bank. It also accepts .gp files opened from the OS.
 - **Remembers your practice:** per song, it keeps speed, pitch, tracks, mixer, loop, saved loops, notes, sections, re-tab, your recording and sync, and your last bar. Deletes can be undone. **Back up / restore** (⋯ menu) moves all of it between browsers or devices; recordings excluded. The Songs list shows real titles, artists and minutes practised, with search.
 - **Export:** print / save as PDF, and MIDI export.
+- **Sound check (⋯ menu):** when there's no sound, tries the player's audio engine, a fresh one, a backup route through an audio element, and a plain sound file, then says what to do. If playback stalls and restarting the engine doesn't help, the app switches to the backup route by itself.
 
 Press `?` in the app for all keyboard shortcuts.
+
+## Tests
+
+```bash
+npm run check      # type-check and unit tests
+npm run test:e2e   # browser tests: dialogs, wait mode with a synthesised mic, axe-core audit
+```
+
+The browser tests start their own dev server and need Chromium for Playwright once: `npx playwright-core install chromium`.
 
 ## On a phone or iPad
 
@@ -51,7 +63,7 @@ Press `?` in the app for all keyboard shortcuts.
 
 ## Publishing on GitHub Pages
 
-The repository includes a workflow (`.github/workflows/pages.yml`) that, on every push to `main`, downloads the Studio sound bank, type-checks and tests, builds, checks that only the demo songs are included, and publishes `dist/`.
+The repository includes a workflow (`.github/workflows/pages.yml`) that, on every push to `main`, type-checks, runs the unit tests and the browser tests (`npm run test:e2e`), builds, checks that only the demo songs are included, and publishes `dist/`.
 
 1. **Create a public repository on GitHub**, e.g. `tab-trainer` (GitHub Pages is free for public repositories). Leave it empty.
 2. **Push a clean copy.** This project's early commits contain personal sample tabs, so don't push the existing history. Start a fresh branch with a single commit instead (your local history stays as it is):

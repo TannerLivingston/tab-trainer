@@ -1,0 +1,221 @@
+// Microphone and MIDI input: wait mode and the tuner.
+import { MidiInput } from '../midiInput';
+import { type PitchReading } from '../pitch';
+import { pluck } from '../pluck';
+import { toast } from '../toast';
+import { noteName, tuningInfo } from '../tuning';
+import { type WaitStatus } from '../waitMode';
+import { $, api, app, type Beat, closePopups, escapeHtml, prefs, state } from './ctx';
+import { fretNotes } from './fretboardPanel';
+import { fretboard, listener, midiIn, waitMode } from './parts';
+import { setSource } from './recording';
+
+export let waitMuted: { track: number; wasMuted: boolean } | null = null;
+
+async function ensureMic() {
+  if (listener.running) return true;
+  try {
+    await listener.start();
+    return true;
+  } catch (err) {
+    toast(micErrorMessage(err), { ms: 7000 });
+    return false;
+  }
+}
+
+/** Say why the microphone failed, so the fix is obvious (site permission, OS permission, no mic, http). */
+function micErrorMessage(err: unknown) {
+  const name = (err as DOMException)?.name ?? '';
+  const msg = String((err as Error)?.message ?? '');
+  if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia)
+    return `The microphone only works over https or on localhost — this page is on ${location.host}.`;
+  if (name === 'NotAllowedError' && /system/i.test(msg))
+    return 'Your computer is blocking this browser from the microphone. Allow it in System Settings → Privacy & Security → Microphone, then reload.';
+  if (name === 'NotAllowedError' || name === 'SecurityError')
+    return 'Microphone access was blocked for this site. Allow it in the address bar\'s site settings (Safari: Safari → Settings for This Website), then try again.';
+  if (name === 'NotFoundError' || name === 'OverconstrainedError') return 'No microphone found. Plug one in (or pick an input in your system sound settings) and try again.';
+  if (name === 'NotReadableError' || name === 'AbortError')
+    return 'The microphone is busy or blocked by the system. Close other apps using it and try again.';
+  return `Microphone unavailable${name ? ` (${name}${msg ? `: ${msg}` : ''})` : ''}.`;
+}
+
+function releaseMic() {
+  if (!waitMode.active && $('tunerModal').hidden) listener.stop();
+}
+
+function muteForWait(on: boolean) {
+  const score = api.score;
+  if (!score) return;
+  if (on) {
+    const t = score.tracks[state.fbTrack];
+    waitMuted = { track: t.index, wasMuted: t.playbackInfo.isMute };
+    api.changeTrackMute([t], true);
+  } else if (waitMuted) {
+    const t = score.tracks[waitMuted.track];
+    if (t && !waitMuted.wasMuted) api.changeTrackMute([t], false);
+    waitMuted = null;
+  }
+}
+
+export function moveWaitMute() {
+  muteForWait(false);
+  muteForWait(true);
+  waitMode.build();
+}
+
+/** Start whichever input wait mode listens to. Returns a description, or null if it can't listen. */
+async function startWaitInput(): Promise<string | null> {
+  if (prefs.waitInput === 'midi') {
+    if (!MidiInput.supported) {
+      toast("This browser can't use MIDI instruments (Chrome, Edge and Firefox can). Listening with the microphone instead.", { ms: 6000 });
+    } else {
+      try {
+        const devices = await midiIn.start();
+        return devices.length ? `listening to ${devices.join(', ')}` : 'no MIDI instrument connected yet: plug one in and it will be picked up';
+      } catch {
+        toast('MIDI access was blocked for this site. Allow it in the site settings, or switch wait mode to the microphone in Display.', { ms: 7000 });
+        return null;
+      }
+    }
+  }
+  return (await ensureMic()) ? 'listening with the microphone' : null;
+}
+
+export async function setWait(on: boolean) {
+  if (!api.score) return;
+  const how = on ? await startWaitInput() : null;
+  if (on && !how) return;
+  if (on) {
+    if (state.useBackingTrack) setSource(false, true);
+    muteForWait(true);
+    waitMode.start();
+    toast(`Wait mode: ${api.score.tracks[state.fbTrack].name} is muted. You play it; playback waits for each note (${how}).`, { ms: 5000 });
+  } else {
+    waitMode.stop();
+    muteForWait(false);
+    midiIn.stop();
+    releaseMic();
+  }
+  app.classList.toggle('wait-on', on);
+  $('waitBtn').classList.toggle('on', on);
+}
+
+function describeTarget(beat: Beat) {
+  const staff = beat.voice.bar.staff;
+  const notes = beat.notes.filter((n) => n.fret >= 0 && !n.isDead && !n.isTieDestination);
+  const names = notes.map((n) => noteName(n.realValue + state.pitch));
+  const where = notes.length === 1 ? ` · string ${staff.tuning.length - notes[0].string + 1}, ${notes[0].fret ? `fret ${notes[0].fret}` : 'open'}` : '';
+  return `${names.join(' ')}${where}`;
+}
+
+export function renderWaitStatus(s: WaitStatus) {
+  const pill = $('waitPill');
+  if (!waitMode.active) {
+    pill.classList.remove('show', 'waiting');
+    return;
+  }
+  pill.classList.add('show');
+  pill.classList.toggle('waiting', !!s.waiting);
+  const stats = `<span class="wp-heard" title="What the microphone hears"><span class="wp-level"></span>hearing <i>–</i></span><span class="wp-stats"><b>${s.inTime}</b> in time · <b>${s.waited}</b> waited</span>`;
+  if (s.waiting) {
+    pill.innerHTML = `<span class="wp-dot"></span>Your turn: <b>${escapeHtml(describeTarget(s.waiting.beat))}</b>${stats}`;
+    if (app.classList.contains('show-fretboard')) fretboard.show(fretNotes(s.waiting.beat));
+  } else if (s.next) {
+    pill.innerHTML = `<span class="wp-mic"></span>Listening · next <b>${escapeHtml(describeTarget(s.next.beat))}</b>${stats}`;
+  } else {
+    pill.innerHTML = `<span class="wp-mic"></span>Listening${stats}`;
+  }
+}
+
+// Live "hearing" readout, so it's obvious whether the mic picks up your guitar and which note.
+let hearingAt = 0;
+
+export const isTargetNote = (midi: number) => !!waitMode.current?.pitches.some((p) => (midi - state.pitch - p) % 12 === 0);
+
+export function showHeard(text: string, level: number, match: boolean) {
+  const el = document.querySelector<HTMLElement>('#waitPill .wp-heard');
+  if (!el) return;
+  el.style.setProperty('--level', level.toFixed(2));
+  el.querySelector('i')!.textContent = text;
+  el.classList.toggle('match', match);
+}
+
+export function renderWaitHearing(r: PitchReading) {
+  const now = performance.now();
+  if (now - hearingAt < 80 || midiIn.running) return;
+  hearingAt = now;
+  const level = Math.min(1, Math.sqrt(r.rms / 0.08));
+  // A chord shows how many of its notes are sounding; a single note shows what's heard.
+  const chord = waitMode.chordProgress;
+  if (chord) return showHeard(`${chord.heard}/${chord.of} notes`, level, chord.heard === chord.of);
+  const clear = r.clarity > 0.85 && !Number.isNaN(r.midi);
+  showHeard(clear ? noteName(Math.round(r.midi)) : '–', level, clear && isTargetNote(Math.round(r.midi)));
+}
+
+// Tuner
+let tunerStrings: number[] = [];
+
+export function setTuner(open: boolean) {
+  closePopups();
+  $('tunerModal').hidden = !open;
+  if (!open) return releaseMic();
+  const track = api.score?.tracks[state.fbTrack];
+  const staff = track?.staves[0];
+  const tun = track ? tuningInfo(track) : null;
+  tunerStrings = staff && tun ? [...staff.tuning].reverse().map((m) => m + staff.capo) : [40, 45, 50, 55, 59, 64];
+  $('tunerTuning').textContent = tun ? `· ${tun.name}${tun.capo ? ` · capo ${tun.capo}` : ''}` : '· Standard';
+  const host = $('tunerStrings');
+  host.replaceChildren();
+  tunerStrings.forEach((m, i) => {
+    const b = document.createElement('button');
+    b.className = 'tuner-string';
+    b.innerHTML = `<b>${noteName(m)}</b><span>${tunerStrings.length - i}</span>`;
+    b.title = `Play reference ${noteName(m)}`;
+    b.onclick = () => pluck(m);
+    host.append(b);
+  });
+  if (!$('tunerTicks').childElementCount) {
+    for (let c = -50; c <= 50; c += 10) {
+      const a = (c / 50) * (Math.PI / 2.6);
+      const [x1, y1, x2, y2] = [150 + Math.sin(a) * 112, 150 - Math.cos(a) * 112, 150 + Math.sin(a) * (c % 50 === 0 || c === 0 ? 98 : 104), 150 - Math.cos(a) * (c % 50 === 0 || c === 0 ? 98 : 104)];
+      const l = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      Object.entries({ x1, y1, x2, y2, class: 'td-tick' }).forEach(([k, v]) => l.setAttribute(k, String(v)));
+      $('tunerTicks').append(l);
+    }
+  }
+  ensureMic().then((ok) => !ok && setTuner(false));
+}
+
+let smoothCents = 0;
+
+export function renderTuner(r: PitchReading) {
+  const note = $('tunerNote');
+  if (!r.freq || r.clarity < 0.8) {
+    $('tunerCents').textContent = r.rms < 0.006 ? 'Play a string' : 'Listening…';
+    return;
+  }
+  const nearest = Math.round(r.midi);
+  const cents = (r.midi - nearest) * 100;
+  smoothCents = smoothCents * 0.6 + cents * 0.4;
+  note.textContent = noteName(nearest);
+  const inTune = Math.abs(smoothCents) < 5;
+  $('tunerCents').textContent = inTune ? `In tune · ${r.freq.toFixed(1)} Hz` : `${smoothCents > 0 ? '+' : '−'}${Math.abs(smoothCents).toFixed(0)} cents ${smoothCents > 0 ? 'sharp' : 'flat'} · ${r.freq.toFixed(1)} Hz`;
+  $('tunerModal').classList.toggle('in-tune', inTune);
+  const angle = (Math.max(-50, Math.min(50, smoothCents)) / 50) * (180 / 2.6);
+  $('tunerNeedle').setAttribute('transform', `rotate(${angle} 150 150)`);
+  let closest = 0;
+  tunerStrings.forEach((m, i) => Math.abs(r.midi - m) < Math.abs(r.midi - tunerStrings[closest]) && (closest = i));
+  $('tunerStrings').querySelectorAll('.tuner-string').forEach((b, i) => b.classList.toggle('near', i === closest && Math.abs(r.midi - tunerStrings[closest]) < 1.5));
+}
+
+export function init() {
+  $('waitBtn').onclick = () => setWait(!waitMode.active);
+
+  $('tunerMenuBtn').onclick = () => setTuner(true);
+
+  $('fbTunerBtn').onclick = () => setTuner(true);
+
+  $('tunerClose').onclick = () => setTuner(false);
+
+  $('tunerModal').onclick = (e) => e.target === $('tunerModal') && setTuner(false);
+}

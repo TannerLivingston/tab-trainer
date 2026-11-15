@@ -966,3 +966,32 @@ input[type='range']:focus-visible { outline-offset: 4px; }
   background: var(--accent); color: var(--accent-ink); font: 700 10px var(--mono); display: grid; place-items: center;
   animation: pop-in .2s ease-out;
 }
+
+/* ---------- fretboard scale overlay ---------- */
+.fretboard-head { flex-wrap: wrap; row-gap: 4px; }
+.fb-scale-ctl { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.select.mini { height: 24px; padding: 0 6px; font-size: 12px; max-width: 170px; }
+.fb-scale-info { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px; }
+.fb-window { fill: var(--accent); opacity: .08; }
+.fb-sc { pointer-events: none; }
+.fb-sc circle { fill: #3a2d22; stroke: #9a8a74; stroke-width: 1; }
+.fb-sc text { fill: #d8cfc0; font: 600 8px Inter, sans-serif; }
+.fb-sc text.fb-small { font-size: 6.5px; letter-spacing: -.3px; }
+.fb-sc.fb-root circle { fill: #5a3a1c; stroke: #f2a33a; stroke-width: 1.6; }
+.fb-sc.fb-root text { fill: #f6c27a; }
+@media (max-width: 700px) { .fb-scale-info { display: none; } .fb-legend { display: none; } }
+
+/* ---------- sound check ---------- */
+.sc-intro { color: var(--muted); margin: 0 0 10px; }
+.sc-engine { font: 12px/1.5 var(--mono); color: var(--muted); padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; margin-bottom: 12px; }
+.sc-tests { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.sc-test { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; }
+.sc-text { display: flex; flex-direction: column; min-width: 0; }
+.sc-text b { font-size: 13px; }
+.sc-text span { color: var(--muted); font-size: 12px; }
+.sc-note { color: var(--accent); font-style: normal; font-size: 12px; }
+.sc-note:empty { display: none; }
+.sc-advice { margin: 12px 0 4px; min-height: 1.5em; }
+.sc-advice p { margin: 0; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.sc-route { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+@media (max-width: 560px) { .sc-test { grid-template-columns: 1fr auto; } .sc-answer { grid-column: 1 / -1; } }

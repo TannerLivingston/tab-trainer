@@ -1,0 +1,37 @@
+// Browser tests: starts the dev server on :5180, runs each check in headless Chromium, then stops
+// the server. Needs Chromium for Playwright once: npx playwright-core install chromium
+//   npm run test:e2e
+import { spawn } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createServer } from 'vite';
+
+const server = await createServer({ server: { port: 5180, host: '127.0.0.1', strictPort: true }, logLevel: 'warn' });
+await server.listen();
+const scratch = mkdtempSync(join(tmpdir(), 'tab-trainer-e2e-'));
+
+const checks = [
+  ['dialogs open, take focus and close', ['tests/e2e/dialogs.mjs']],
+  ['wait mode, single notes', ['tests/e2e/wait-mode.mjs', scratch, 'Ode']],
+  ['wait mode, chords', ['tests/e2e/wait-mode.mjs', scratch, 'Greensleeves']],
+  ['accessibility (axe-core)', ['scripts/a11y-check.mjs']],
+];
+
+const run = (args) =>
+  new Promise((resolve) => {
+    const child = spawn(process.execPath, args, { stdio: 'inherit' });
+    child.on('exit', (code) => resolve(code ?? 1));
+  });
+
+let failed = 0;
+for (const [name, args] of checks) {
+  console.log(`\n▶ ${name}`);
+  const code = await run(args);
+  console.log(code ? `✗ ${name}` : `✓ ${name}`);
+  if (code) failed++;
+}
+await server.close();
+rmSync(scratch, { recursive: true, force: true });
+console.log(`\n${checks.length - failed}/${checks.length} browser checks passed`);
+process.exit(failed ? 1 : 0);

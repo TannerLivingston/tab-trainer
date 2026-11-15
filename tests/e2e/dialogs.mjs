@@ -1,4 +1,5 @@
-// Every dialog opens, takes focus, and closes with Escape (needs the dev server on :5180).
+// Every dialog opens, takes focus, and closes with Escape (needs the dev server on :5180;
+// `npm run test:e2e` starts one).
 //   node tests/e2e/dialogs.mjs
 import { chromium } from 'playwright-core';
 const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
@@ -6,7 +7,7 @@ const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, p
 const page = await ctx.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
-await page.goto('http://127.0.0.1:5180/?file=Goose');
+await page.goto('http://127.0.0.1:5180/?file=Greensleeves');
 await page.waitForFunction(() => window.api?.score && api.isReadyForPlayback, null, { timeout: 60000 });
 await page.click('#tipsClose').catch(() => {});
 let failed = 0;

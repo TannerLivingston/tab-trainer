@@ -1,5 +1,7 @@
 // Microphone pitch detection (YIN). Monophonic: it reports the strongest single pitch, which is
-// what a tuner and a "play this note" check need.
+// what a tuner and a "play this note" check need. For chords it also offers a pitch-class profile
+// of the sound (see dsp.ts), and it flags fresh attacks.
+import { chroma } from './dsp';
 
 export interface PitchReading {
   /** Frequency in Hz, or 0 when nothing clear is sounding. */
@@ -15,6 +17,10 @@ export interface PitchReading {
    * Absent when the input is silent.
    */
   presence?: (midi: number) => number;
+  /** A new note or strum just started (the level jumped). */
+  onset?: boolean;
+  /** Pitch-class profile (C…B) of what's sounding, for checking chords. Absent when silent. */
+  profile?: () => number[];
 }
 
 const MIN_HZ = 60; // below a 7-string's low B
@@ -22,6 +28,8 @@ const MAX_HZ = 1400; // ~24th fret on the high E
 const THRESHOLD = 0.12;
 /** Below this input level (RMS) nothing is analysed. Low enough for an unplugged electric at arm's length. */
 const SILENCE = 0.0015;
+/** An attack: the level jumps to this many times its recent minimum. */
+const ONSET_RATIO = 1.6;
 
 export function yin(buf: Float32Array, sampleRate: number): { freq: number; clarity: number; cmnd: Float32Array } {
   const maxTau = Math.min(Math.floor(sampleRate / MIN_HZ), buf.length >> 1);
@@ -102,20 +110,52 @@ export class PitchListener {
     const analyser = this.ctx.createAnalyser();
     analyser.fftSize = 2048; // ~43 ms: enough periods for a low B, light enough for phones
     src.connect(analyser); // analysis only: never routed to the speakers
+    // A finer spectrum for chords (~6 Hz bins): low strings are only a few Hz apart.
+    const wide = this.ctx.createAnalyser();
+    wide.fftSize = 8192;
+    wide.smoothingTimeConstant = 0.3;
+    src.connect(wide);
+    const db = new Float32Array(wide.frequencyBinCount);
+    const lin = new Float32Array(wide.frequencyBinCount);
     const buf = new Float32Array(analyser.fftSize);
     this.running = true;
     const rate = this.ctx.sampleRate;
+    const levels: number[] = [];
+    let sinceOnset = 99;
     this.timer = window.setInterval(() => {
       analyser.getFloatTimeDomainData(buf);
       let sum = 0;
       for (const v of buf) sum += v * v;
       const rms = Math.sqrt(sum / buf.length);
+      const recent = levels.length ? Math.min(...levels) : rms;
+      levels.push(rms);
+      if (levels.length > 6) levels.shift();
+      sinceOnset++;
+      const onset = rms > SILENCE * 4 && rms > recent * ONSET_RATIO && sinceOnset > 4;
+      if (onset) sinceOnset = 0;
       if (rms < SILENCE) {
         this.onReading({ freq: 0, midi: NaN, clarity: 0, rms });
         return;
       }
       const { freq, clarity, cmnd } = yin(buf, rate);
-      this.onReading({ freq, midi: freq ? freqToMidi(freq) : NaN, clarity, rms, presence: (m) => presence(cmnd, rate, m) });
+      let profile: number[] | null = null;
+      this.onReading({
+        freq,
+        midi: freq ? freqToMidi(freq) : NaN,
+        clarity,
+        rms,
+        onset,
+        presence: (m) => presence(cmnd, rate, m),
+        // Only worked out when a chord is expected.
+        profile: () => {
+          if (!profile) {
+            wide.getFloatFrequencyData(db);
+            for (let i = 0; i < db.length; i++) lin[i] = Math.pow(10, db[i] / 20);
+            profile = chroma(lin, rate / wide.fftSize);
+          }
+          return profile;
+        },
+      });
     }, 25);
   }
 

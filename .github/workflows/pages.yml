@@ -32,6 +32,13 @@ jobs:
       - name: Type-check and unit tests
         run: npm run check
 
+      # Dialogs, wait mode (with a synthesised microphone) and an axe-core accessibility audit, in
+      # headless Chromium against the dev server.
+      - name: Browser tests
+        run: |
+          npx playwright-core install --with-deps chromium
+          npm run test:e2e
+
       # A project site is served from /<repo>/; a <user>.github.io repo or a custom domain from /.
       - name: Work out the site's base path
         run: |

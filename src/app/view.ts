@@ -1,0 +1,238 @@
+// Display settings: stave profile, layout, zoom (and pinch), themes, tone, panels, sidebar.
+import * as alphaTab from '@coderline/alphatab';
+import { prefersReducedMotion } from '../a11y';
+import { toast } from '../toast';
+import { type Tone } from '../tone';
+import { $, activeTone, api, app, applyTheme, hasStudioBank, isPlaying, persistPrefs, prefs, segmented, segmentedMark, setPlaying, SP, viewport } from './ctx';
+import { setWait } from './mic';
+import { fretboard, overview, waitMode } from './parts';
+import { loadSoundBank } from './song';
+
+export function setPanel(cls: 'show-fretboard' | 'show-overview' | 'show-chords', btn: string, on: boolean) {
+  app.classList.toggle(cls, on);
+  $(btn).classList.toggle('on', on);
+}
+
+export function toggleFretboard() {
+  prefs.fretboard = !app.classList.contains('show-fretboard');
+  setPanel('show-fretboard', 'fretBtn', prefs.fretboard);
+  persistPrefs();
+}
+
+export function toggleOverview() {
+  prefs.overview = !app.classList.contains('show-overview');
+  setPanel('show-overview', 'overviewBtn', prefs.overview);
+  persistPrefs();
+}
+
+function setView(v: string) {
+  prefs.view = v as typeof prefs.view;
+  persistPrefs();
+  segmentedMark('viewMode', v);
+  segmentedMark('viewModeM', v);
+  api.settings.display.staveProfile = v === 'tab' ? SP.Tab : v === 'score' ? SP.Score : SP.Default;
+  api.updateSettings();
+  api.render();
+}
+
+function setLayout(v: string) {
+  prefs.layout = v as typeof prefs.layout;
+  persistPrefs();
+  segmentedMark('layoutMode', v);
+  segmentedMark('layoutModeM', v);
+  const horizontal = v === 'horizontal';
+  api.settings.display.layoutMode = horizontal ? alphaTab.LayoutMode.Horizontal : alphaTab.LayoutMode.Page;
+  app.classList.toggle('layout-horizontal', horizontal);
+  applyFollow();
+  api.render();
+}
+
+function applyAppTheme() {
+  const root = document.documentElement;
+  if (prefs.appTheme === 'auto') delete root.dataset.appTheme;
+  else root.dataset.appTheme = prefs.appTheme;
+  const light = prefs.appTheme === 'light' || (prefs.appTheme === 'auto' && window.matchMedia('(prefers-color-scheme: light)').matches);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', light ? '#ffffff' : '#181b20');
+  requestAnimationFrame(() => overview.draw());
+}
+
+export function applyToneChoice() {
+  const t = activeTone();
+  // Swapping sound banks mid-note cuts the audio; stop cleanly first.
+  if (isPlaying()) setPlaying(false);
+  segmentedMark('toneMode', t);
+  loadSoundBank(t).then((ok) => ok && toast(t === 'studio' ? 'Studio tone: full sound bank with room reverb' : 'Basic MIDI: dry General MIDI sound', { key: 'tone' }));
+}
+
+function applyFollow() {
+  const horizontal = prefs.layout === 'horizontal';
+  api.settings.player.scrollMode = !prefs.follow
+    ? alphaTab.ScrollMode.Off
+    : horizontal && !prefersReducedMotion()
+      ? alphaTab.ScrollMode.Smooth
+      : alphaTab.ScrollMode.Continuous;
+  api.updateSettings();
+}
+
+export function setZoom(z: number) {
+  prefs.zoom = Math.max(50, Math.min(200, z));
+  persistPrefs();
+  showZoom();
+  api.settings.display.scale = prefs.zoom / 100;
+  api.updateSettings();
+  api.render();
+}
+
+const showZoom = () => document.querySelectorAll('.zoom-label').forEach((el) => (el.textContent = `${prefs.zoom}%`));
+
+const DRAWER_QUERY = '(max-width: 1100px)';
+
+export function toggleSidebar() {
+  if (window.matchMedia(DRAWER_QUERY).matches) {
+    app.classList.toggle('sidebar-open');
+    return;
+  }
+  prefs.sidebar = !prefs.sidebar;
+  persistPrefs();
+  app.classList.toggle('sidebar-collapsed', !prefs.sidebar);
+}
+
+export function init() {
+  $('fretBtn').onclick = toggleFretboard;
+
+  $('overviewBtn').onclick = toggleOverview;
+
+  // The phone layout has no room in the top bar, so the Display menu carries copies of these.
+  for (const id of ['viewMode', 'viewModeM']) segmented(id, prefs.view, setView);
+
+  for (const id of ['layoutMode', 'layoutModeM']) segmented(id, prefs.layout, setLayout);
+
+  app.classList.toggle('layout-horizontal', prefs.layout === 'horizontal');
+
+  segmented('appTheme', prefs.appTheme, (v) => {
+    prefs.appTheme = v as typeof prefs.appTheme;
+    persistPrefs();
+    applyAppTheme();
+  });
+
+  window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', applyAppTheme);
+
+  applyAppTheme();
+
+  segmented('themeSwatches', prefs.theme, (v) => {
+    prefs.theme = v as typeof prefs.theme;
+    persistPrefs();
+    applyTheme(api.settings, prefs.theme);
+    api.updateSettings();
+    api.render();
+  });
+
+  segmented('toneMode', activeTone(), (v) => {
+    if (v === 'studio' && !hasStudioBank) {
+      toast('Studio sounds aren\'t installed. Run "npm run fetch-sounds" and reload.', { ms: 4000 });
+      segmentedMark('toneMode', 'basic');
+      return;
+    }
+    prefs.tone = v as Tone;
+    persistPrefs();
+    applyToneChoice();
+  });
+
+  if (!hasStudioBank) $('toneMode').querySelector('[data-value="studio"]')!.setAttribute('title', 'Run "npm run fetch-sounds" to install');
+
+  segmented('waitInput', prefs.waitInput, (v) => {
+    prefs.waitInput = v as typeof prefs.waitInput;
+    persistPrefs();
+    // Switch over straight away if wait mode is on.
+    if (waitMode.active) setWait(false).then(() => setWait(true));
+  });
+
+  segmented('waitChords', prefs.waitChords, (v) => {
+    prefs.waitChords = v as typeof prefs.waitChords;
+    persistPrefs();
+    toast(v === 'full' ? 'Wait mode waits for the whole chord' : 'Wait mode: any note of a chord counts', { key: 'waitchords' });
+  });
+
+  segmented('fbLabels', prefs.fbLabels, (v) => {
+    prefs.fbLabels = v as typeof prefs.fbLabels;
+    persistPrefs();
+    fretboard.setOptions({ labels: prefs.fbLabels });
+  });
+
+  $<HTMLInputElement>('followToggle').checked = prefs.follow;
+
+  $<HTMLInputElement>('followToggle').onchange = (e) => {
+    prefs.follow = (e.target as HTMLInputElement).checked;
+    persistPrefs();
+    applyFollow();
+    toast(prefs.follow ? 'Sheet follows playback' : 'Sheet stays put: scroll freely while it plays');
+  };
+
+  $<HTMLInputElement>('leftyToggle').checked = prefs.lefty;
+
+  $<HTMLInputElement>('leftyToggle').onchange = (e) => {
+    prefs.lefty = (e.target as HTMLInputElement).checked;
+    persistPrefs();
+    fretboard.setOptions({ lefty: prefs.lefty });
+  };
+
+  showZoom();
+
+  for (const id of ['zoomIn', 'zoomInM']) $(id).onclick = () => setZoom(prefs.zoom + 10);
+
+  for (const id of ['zoomOut', 'zoomOutM']) $(id).onclick = () => setZoom(prefs.zoom - 10);
+
+  // Pinch to zoom the sheet on touch screens: scale the page live, re-engrave when the fingers lift.
+  {
+    const pts = new Map<number, { x: number; y: number }>();
+    let startDist = 0;
+    let startZoom = 100;
+    let pinching = false;
+    const dist = () => {
+      const [a, b] = [...pts.values()];
+      return Math.hypot(a.x - b.x, a.y - b.y);
+    };
+    const paper = $('paper');
+    viewport.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'touch') return;
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pts.size === 2) {
+        pinching = true;
+        startDist = dist();
+        startZoom = prefs.zoom;
+      }
+    });
+    viewport.addEventListener('pointermove', (e) => {
+      if (!pts.has(e.pointerId)) return;
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (!pinching || pts.size !== 2) return;
+      paper.style.transformOrigin = 'top center';
+      paper.style.transform = `scale(${Math.max(0.5, Math.min(2, dist() / startDist))})`;
+    });
+    const end = (e: PointerEvent) => {
+      if (!pts.has(e.pointerId)) return;
+      const factor = pts.size === 2 && pinching ? dist() / startDist : 1;
+      pts.delete(e.pointerId);
+      if (!pinching) return;
+      pinching = false;
+      paper.style.transform = '';
+      const z = Math.round((startZoom * factor) / 5) * 5;
+      if (z !== prefs.zoom) setZoom(z);
+    };
+    viewport.addEventListener('pointerup', end);
+    viewport.addEventListener('pointercancel', end);
+  }
+
+  app.classList.toggle('sidebar-collapsed', !prefs.sidebar);
+
+  $('sidebarToggle').onclick = toggleSidebar;
+
+  // On phones/tablets the sidebar is a drawer over the sheet: tapping the sheet closes it.
+  document.querySelector('.stage')!.addEventListener('pointerdown', () => app.classList.remove('sidebar-open'));
+
+  setPanel('show-fretboard', 'fretBtn', prefs.fretboard);
+
+  setPanel('show-overview', 'overviewBtn', prefs.overview);
+
+  setPanel('show-chords', 'chordsBtn', prefs.chords);
+}

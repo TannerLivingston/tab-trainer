@@ -1,4 +1,6 @@
 import type { BarNote } from './notes';
+import type { Fingering } from './retab';
+import type { ScaleSetting } from './scaleControls';
 
 // Persistence: app preferences and per-song practice state (localStorage), plus recently opened
 // files (IndexedDB, since the bytes are needed to reopen them).
@@ -9,7 +11,7 @@ export interface Prefs {
   layout: 'page' | 'horizontal';
   theme: 'paper' | 'sepia' | 'night';
   fretboard: boolean;
-  fbLabels: 'notes' | 'frets';
+  fbLabels: 'notes' | 'frets' | 'intervals';
   lefty: boolean;
   overview: boolean;
   volume: number;
@@ -23,12 +25,23 @@ export interface Prefs {
   seenTips: boolean;
   dailyGoal: number;
   pedals: { left: PedalBinding; right: PedalBinding };
+  /** Wait mode listens to the microphone or a MIDI instrument. */
+  waitInput: 'mic' | 'midi';
+  /** Wait mode wants the whole chord, or any one of its notes. */
+  waitChords: 'full' | 'any';
+  /** Audio straight to the speakers, or the backup route through an audio element. */
+  audioOutput: 'direct' | 'element';
 }
 
 export type PedalAction = 'none' | 'playpause' | 'restart' | 'prev' | 'next' | 'loop' | 'nextchunk' | 'slower' | 'faster';
 export interface PedalBinding {
   key: string;
   action: PedalAction;
+}
+
+export interface TrackFingering {
+  fingering: Fingering;
+  bars: { start: number; end: number } | null;
 }
 
 export interface SavedLoop {
@@ -50,6 +63,10 @@ export interface SongState {
   retab: Record<number, number[]>;
   /** Section marks you added (bar → name). */
   sections: { bar: number; name: string }[];
+  /** Scale shown on the fretboard. */
+  scale?: ScaleSetting;
+  /** track index → re-fingering, for the whole track or some bars */
+  fingering?: Record<number, TrackFingering>;
 }
 
 const PREFS_KEY = 'woodshed.prefs';
@@ -74,6 +91,9 @@ const DEFAULT_PREFS: Prefs = {
   dailyGoal: 20,
   // Most Bluetooth page-turner pedals send PageUp / PageDown.
   pedals: { left: { key: 'PageUp', action: 'restart' }, right: { key: 'PageDown', action: 'playpause' } },
+  waitInput: 'mic',
+  waitChords: 'full',
+  audioOutput: 'direct',
 };
 
 function read<T>(key: string): Partial<T> | null {

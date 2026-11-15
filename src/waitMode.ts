@@ -1,6 +1,8 @@
-// Wait mode: playback waits at each of your notes until the microphone hears it.
-// Notes played on time don't stop the music; late ones pause it until you play them.
+// Wait mode: playback waits at each of your notes until it hears it, from the microphone or a MIDI
+// instrument. Notes played on time don't stop the music; late ones pause it until you play them.
+// Chords can be checked whole (every chord tone) or loosely (any one of them).
 import type * as alphaTab from '@coderline/alphatab';
+import { matchChord } from './dsp';
 import type { PitchReading } from './pitch';
 
 type Beat = alphaTab.model.Beat;
@@ -25,6 +27,13 @@ const EARLY_WINDOW = 480;
 const PRESENT = 0.75;
 
 const samePitchClass = (a: number[], b: number[]) => a.some((x) => b.some((y) => (x - y) % 12 === 0));
+const pitchClasses = (ps: number[]) => [...new Set(ps.map((p) => ((p % 12) + 12) % 12))];
+/** MIDI notes this close after an accepted chord are the rest of that strum, not the next chord. */
+const STRUM_MS = 120;
+/** MIDI notes within this window are taken as played together. */
+const CHORD_WINDOW_MS = 250;
+
+export type ChordCheck = 'full' | 'any';
 
 export class WaitMode {
   active = false;
@@ -37,13 +46,28 @@ export class WaitMode {
   private needRelease = false;
   private releaseRms = 0;
   private lastAccepted: number[] = [];
+  private acceptedAt = -Infinity;
+  private midiNotes: { midi: number; at: number }[] = [];
   inTime = 0;
   waited = 0;
+  /** For a chord target: how many of its notes were last heard. */
+  chordProgress: { heard: number; of: number } | null = null;
 
   constructor(
     private api: alphaTab.AlphaTabApi,
-    private opts: { track: () => number; pitchShift: () => number; onStatus: (s: WaitStatus) => void; setPlaying: (playing: boolean) => void },
+    private opts: {
+      track: () => number;
+      pitchShift: () => number;
+      chords: () => ChordCheck;
+      onStatus: (s: WaitStatus) => void;
+      setPlaying: (playing: boolean) => void;
+    },
   ) {}
+
+  /** Whether this target is checked as a whole chord. */
+  isChord(t: Target) {
+    return this.opts.chords() === 'full' && pitchClasses(t.pitches).length >= 2;
+  }
 
   /** Every beat of the focused track that has pitched notes, in playback order (repeats expanded). */
   build() {
@@ -138,30 +162,70 @@ export class WaitMode {
     if (!this.active) return;
     const target = this.targets[this.idx];
     if (!target) return;
-    const heard = r.clarity > 0.85 && !Number.isNaN(r.midi) ? Math.round(r.midi - this.opts.pitchShift()) : null;
-    // After accepting a note, wait for it to fade (or a fresh attack) before accepting the same
+    const shift = this.opts.pitchShift();
+    const heard = r.clarity > 0.85 && !Number.isNaN(r.midi) ? Math.round(r.midi - shift) : null;
+    // After accepting a note, wait for it to fade or a fresh attack before accepting the same
     // pitch again — otherwise one sustained note would satisfy a run of repeated notes. A different
     // note doesn't need to wait: the last one may still be ringing under it.
     if (this.needRelease && samePitchClass(this.lastAccepted, target.pitches)) {
-      if (heard === null || r.rms < this.releaseRms * 0.55) this.needRelease = false;
+      if (heard === null || r.onset || r.rms < this.releaseRms * 0.55) this.needRelease = false;
       else return;
     }
     this.needRelease = false;
-    // Octave slips are common in pitch detection; accept the right note in a neighbouring octave.
-    // The pitch guess can also lock onto a harmonic or a note still ringing, so also ask directly
-    // whether the target is sounding.
-    const shift = this.opts.pitchShift();
-    const ok =
-      (heard !== null && target.pitches.some((p) => (heard - p) % 12 === 0 && Math.abs(heard - p) <= 12)) ||
-      (!!r.presence && target.pitches.some((p) => r.presence!(p + shift) >= PRESENT));
+    let ok: boolean;
+    if (this.isChord(target)) {
+      // Whole chord: every chord tone (all but one, for big chords) must be sounding together.
+      const m = r.profile ? matchChord(r.profile(), target.pitches.map((p) => p + shift)) : null;
+      this.chordProgress = { heard: m?.heard ?? 0, of: pitchClasses(target.pitches).length };
+      ok = !!m?.ok;
+    } else {
+      this.chordProgress = null;
+      // Octave slips are common in pitch detection; accept the right note in a neighbouring octave.
+      // The pitch guess can also lock onto a harmonic or a note still ringing, so also ask directly
+      // whether the target is sounding.
+      ok =
+        (heard !== null && target.pitches.some((p) => (heard - p) % 12 === 0 && Math.abs(heard - p) <= 12)) ||
+        (!!r.presence && target.pitches.some((p) => r.presence!(p + shift) >= PRESENT));
+    }
     this.matchFrames = ok ? this.matchFrames + 1 : 0;
-    if (this.matchFrames < 2) return;
-    const early = !this.waiting && this.lastTick >= target.tick - EARLY_WINDOW;
-    if (!this.waiting && !early) return;
-    this.matchFrames = 0;
+    // Chords get one more frame: a strum takes a moment to reach every string.
+    if (this.matchFrames < (this.chordProgress ? 3 : 2)) return;
+    if (!this.accept(target)) return;
     this.needRelease = true;
     this.releaseRms = r.rms;
+  }
+
+  /** A note from a MIDI instrument. Exact pitches, so chords are checked note by note. */
+  onMidiNote(midi: number) {
+    if (!this.active) return;
+    const target = this.targets[this.idx];
+    if (!target) return;
+    const now = performance.now();
+    if (now - this.acceptedAt < STRUM_MS) return;
+    this.midiNotes = this.midiNotes.filter((n) => now - n.at < CHORD_WINDOW_MS);
+    this.midiNotes.push({ midi, at: now });
+    const played = this.midiNotes.map((n) => n.midi - this.opts.pitchShift());
+    let ok: boolean;
+    if (this.isChord(target)) {
+      const pcs = pitchClasses(target.pitches);
+      const heard = pcs.filter((pc) => played.some((p) => ((p % 12) + 12) % 12 === pc)).length;
+      this.chordProgress = { heard, of: pcs.length };
+      ok = heard >= pcs.length - (pcs.length >= 4 ? 1 : 0);
+    } else {
+      this.chordProgress = null;
+      ok = played.some((p) => target.pitches.some((t) => (p - t) % 12 === 0 && Math.abs(p - t) <= 12));
+    }
+    if (ok && this.accept(target)) this.midiNotes = [];
+  }
+
+  /** The target was played: count it and move on (if it isn't too early to count). */
+  private accept(target: Target): boolean {
+    const early = !this.waiting && this.lastTick >= target.tick - EARLY_WINDOW;
+    if (!this.waiting && !early) return false;
+    this.matchFrames = 0;
     this.lastAccepted = target.pitches;
+    this.acceptedAt = performance.now();
+    this.chordProgress = null;
     if (this.waiting) {
       this.waited++;
       this.waiting = false;
@@ -172,5 +236,6 @@ export class WaitMode {
       this.idx++;
     }
     this.emit();
+    return true;
   }
 }

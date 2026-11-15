@@ -105,9 +105,25 @@
                 <div class="segmented small" id="fbLabels">
                   <button data-value="notes" class="active">Notes</button>
                   <button data-value="frets">Frets</button>
+                  <button data-value="intervals" title="Scale degrees (R, ♭3, 5…) when a scale is shown">Intervals</button>
                 </div>
               </div>
               <label class="menu-row switch-row"><span>Left-handed</span><input type="checkbox" id="leftyToggle" /><i class="switch"></i></label>
+              <div class="menu-label">Wait mode</div>
+              <div class="menu-row">
+                <span>Listen with</span>
+                <div class="segmented small" id="waitInput">
+                  <button data-value="mic">Mic</button>
+                  <button data-value="midi" title="A MIDI guitar or pickup, or any MIDI instrument (Chrome, Edge, Firefox)">MIDI</button>
+                </div>
+              </div>
+              <div class="menu-row">
+                <span>Chords</span>
+                <div class="segmented small" id="waitChords">
+                  <button data-value="full" title="Wait until every note of the chord is heard">Whole chord</button>
+                  <button data-value="any" title="Any one note of the chord counts">Any note</button>
+                </div>
+              </div>
               <div class="menu-label">Foot pedal</div>
               <div class="pedal-row">
                 <span>Left</span>
@@ -141,6 +157,7 @@
               <button class="menu-item" id="printBtn"><svg viewBox="0 0 24 24"><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z" /></svg>Print / save as PDF</button>
               <button class="menu-item" id="midiBtn"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg>Export MIDI</button>
               <button class="menu-item" id="tunerMenuBtn"><svg viewBox="0 0 24 24"><path d="M4 16a8 8 0 1 1 16 0" /><path d="M12 16l4-6" /></svg>Tuner <kbd>U</kbd></button>
+              <button class="menu-item" id="soundCheckBtn"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z" /><path d="M16 9.5a3.5 3.5 0 0 1 0 5M18.5 7a7 7 0 0 1 0 10" /></svg>Sound check</button>
               <button class="menu-item" id="progressMenuBtn"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>Practice progress <kbd>P</kbd></button>
               <button class="menu-item" id="backupBtn"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 19h16" /></svg>Back up practice data</button>
               <button class="menu-item" id="restoreBtn"><svg viewBox="0 0 24 24"><path d="M12 21V9M7 14l5-5 5 5M4 5h16" /></svg>Restore from backup…</button>
@@ -174,6 +191,14 @@
           <div class="practice-row">
             <span class="pr-label">Tab for</span>
             <select class="select" id="retabSelect" title="Rewrite the frets for another tuning; pitches stay the same"></select>
+          </div>
+          <div class="practice-row">
+            <span class="pr-label">Fingering</span>
+            <select class="select" id="fingerSelect" title="Same notes, different frets: keep to one hand position, or move the hand as little as possible"></select>
+          </div>
+          <div class="practice-row" id="fingerScopeRow" hidden>
+            <span class="pr-label"></span>
+            <select class="select" id="fingerScope" aria-label="Re-finger which bars"></select>
           </div>
           <div class="tuning-tip" id="tuningTip" hidden></div>
           <div class="practice-row loops-head">
@@ -248,6 +273,12 @@
           <span class="fb-title">Fretboard</span>
           <span class="fb-track" id="fbTrack"></span>
           <button class="link-btn fb-tuner" id="fbTunerBtn" title="Tune up with the microphone (U)">Tuner</button>
+          <span class="fb-scale-ctl">
+            <select class="select mini" id="scaleRoot" aria-label="Scale root" title="Show a scale on the neck; Auto follows the key of the passage you're in"></select>
+            <select class="select mini" id="scaleType" aria-label="Scale" hidden></select>
+            <select class="select mini" id="scalePos" aria-label="Hand position" title="Show one hand position, or the whole neck" hidden></select>
+            <span class="fb-scale-info" id="scaleInfo" hidden></span>
+          </span>
           <span class="fb-legend">
             <i class="lg note"></i>now <i class="lg next"></i>next <i class="lg harm"></i>harmonic <i class="lg dead"></i>muted
             <span class="fb-tip">· click any fret to hear it</span>
@@ -387,10 +418,17 @@
         <div class="modal-head"><h2>Sync your recording <span class="modal-sub" id="syncName"></span></h2><button class="icon-btn" id="syncClose"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg></button></div>
         <ol class="sync-steps">
           <li>
-            <b>Tap along.</b> Press Start and the recording plays from the very beginning (use +5s to skip a long intro). Tap <kbd>Space</kbd> (or the pad) on the
+            <b>Find it automatically.</b> Listens to the recording and lines the tab up with it, following the band if it speeds up or slows down. Works best when the recording plays what the tab says.
+            <div class="sync-tap">
+              <button class="btn primary" id="autoSyncBtn">Auto-sync</button>
+              <span class="tap-count" id="autoSyncStatus" role="status"></span>
+            </div>
+          </li>
+          <li>
+            <b>Or tap along.</b> Press Start and the recording plays from the very beginning (use +5s to skip a long intro). Tap <kbd>Space</kbd> (or the pad) on the
             <em>first beat of every bar</em>, starting at bar 1. Tap as long as you like (the more bars, the tighter the sync, especially if the band speeds up), then press Stop.
             <div class="sync-tap">
-              <button class="btn primary" id="tapStart">Start</button>
+              <button class="btn" id="tapStart">Start</button>
               <button class="tap-pad" id="tapPad" disabled>Tap on beat 1</button>
               <button class="btn" data-skip="-5" disabled title="Back 5 seconds">−5s</button>
               <button class="btn" data-skip="5" disabled title="Skip a long intro">+5s</button>
@@ -435,6 +473,23 @@
       <div class="modal-card wide">
         <div class="modal-head"><h2>Practice progress <span class="modal-sub" id="progressSong"></span></h2><button class="icon-btn" id="progressClose"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg></button></div>
         <div id="progressBody"></div>
+      </div>
+    </div>
+
+    <div class="modal" id="soundModal" hidden>
+      <div class="modal-card">
+        <div class="modal-head"><h2>Sound check</h2><button class="icon-btn" id="soundClose" title="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg></button></div>
+        <p class="sc-intro">No sound? Turn your volume up, then play each test and say whether you heard it.</p>
+        <div class="sc-engine" id="scEngine"></div>
+        <ol class="sc-tests" id="scTests"></ol>
+        <div class="sc-advice" id="scAdvice" role="status"></div>
+        <div class="sc-route">
+          <span>Audio route</span>
+          <div class="segmented small" id="audioRoute">
+            <button data-value="direct" title="Straight to the speakers (normal)">Direct</button>
+            <button data-value="element" title="Through an audio element: can keep working when Safari's Web Audio goes silent">Backup</button>
+          </div>
+        </div>
       </div>
     </div>
 

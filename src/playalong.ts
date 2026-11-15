@@ -97,5 +97,5 @@ export const shift = (sync: FlatSyncPoint[], ms: number) => sync.map((p) => ({ .
 export function describeSync(sync: FlatSyncPoint[]) {
   if (!sync.length) return 'not synced';
   const first = (sync[0].millisecondOffset / 1000).toFixed(2);
-  return sync.length === 1 ? `bar 1 at ${first}s, follows the score's tempo` : `${sync.length} bars tapped, bar 1 at ${first}s`;
+  return sync.length === 1 ? `bar 1 at ${first}s, follows the score's tempo` : `${sync.length} sync points, bar 1 at ${first}s`;
 }

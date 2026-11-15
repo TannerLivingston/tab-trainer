@@ -1,0 +1,146 @@
+// Keyboard shortcuts (press ? in the app for the list) and foot-pedal keys.
+import { toast } from '../toast';
+import { toggleChords } from './chordSheet';
+import { $, activeTone, api, app, closePopups, hasStudioBank, persistPrefs, POPUPS, prefs, state, stopPlayback, togglePlay } from './ctx';
+import { addNoteHere, clearLoop, loopBarsFromHere, moveLoop, resizeLoop, saveCurrentLoop, setLooping } from './loops';
+import { setAbout, setHelp } from './menus';
+import { setTuner, setWait } from './mic';
+import { waitMode } from './parts';
+import { keyLabel, learningPedal, renderPedals, runPedal, setLearningPedal } from './pedals';
+import { setCountIn, setMetronome, setPitch, setSpeed } from './practice';
+import { setProgress } from './progress';
+import { closeSync, tap } from './recording';
+import { editSection } from './sections';
+import { setSoundCheck } from './soundCheck';
+import { setStand } from './stand';
+import { stepBar } from './transport';
+import { applyToneChoice, setZoom, toggleFretboard, toggleOverview, toggleSidebar } from './view';
+
+/** Keys typed into a text field, dropdown or editor belong to that control, not to shortcuts. */
+function isTextEntry(el: EventTarget | null) {
+  const t = el as HTMLElement | null;
+  if (!t) return false;
+  if (t.isContentEditable || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT') return true;
+  return t.tagName === 'INPUT' && !['range', 'checkbox', 'button'].includes((t as HTMLInputElement).type);
+}
+
+const anyPopupOpen = () => [...POPUPS.map(([, m]) => m), 'trainerPop'].some((m) => $(m).classList.contains('open'));
+
+export function init() {
+  window.addEventListener('keydown', (e) => {
+    if (learningPedal) {
+      e.preventDefault();
+      if (e.key !== 'Escape') {
+        prefs.pedals[learningPedal].key = e.key;
+        persistPrefs();
+        toast(`${learningPedal === 'left' ? 'Left' : 'Right'} pedal set to ${keyLabel(e.key)}`);
+      }
+      setLearningPedal(null);
+      renderPedals();
+      return;
+    }
+    // Escape always closes the open dialog, even when focus is inside one of its fields.
+    if (e.key === 'Escape') {
+      const close: [string, () => void][] = [
+        ['helpModal', () => setHelp(false)],
+        ['aboutModal', () => setAbout(false)],
+        ['tunerModal', () => setTuner(false)],
+        ['soundModal', () => setSoundCheck(false)],
+        ['syncModal', () => closeSync()],
+        ['progressModal', () => setProgress(false)],
+      ];
+      const open = close.find(([id]) => !$(id).hidden);
+      if (open) {
+        e.preventDefault();
+        open[1]();
+        return;
+      }
+    }
+    if (isTextEntry(e.target)) return;
+    const pedal = (['left', 'right'] as const).find((side) => prefs.pedals[side].key === e.key && prefs.pedals[side].action !== 'none');
+    if (pedal && !e.repeat && api.score) {
+      e.preventDefault();
+      runPedal(prefs.pedals[pedal].action);
+      return;
+    }
+    // A focused slider keeps its own arrow keys.
+    if ((e.target as HTMLInputElement).type === 'range' && e.key.startsWith('Arrow')) return;
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.shiftKey && e.key.startsWith('Arrow') && $('helpModal').hidden && api.score) {
+      e.preventDefault();
+      if (e.key === 'ArrowRight') resizeLoop(1);
+      else if (e.key === 'ArrowLeft') resizeLoop(-1);
+      else if (e.key === 'ArrowDown') moveLoop(1);
+      else moveLoop(-1);
+      return;
+    }
+    if (!$('helpModal').hidden) {
+      if (e.key === 'Escape' || e.key === '?') setHelp(false);
+      return;
+    }
+    // The sound check's buttons take Space and Enter; other shortcuts wait until it's closed.
+    if (!$('soundModal').hidden) return;
+    if (!$('tunerModal').hidden) {
+      if (e.key === 'Escape' || e.key.toLowerCase() === 'u') setTuner(false);
+      return;
+    }
+    if (!$('syncModal').hidden) {
+      if (e.key === ' ') {
+        e.preventDefault();
+        if (!e.repeat) tap();
+      } else if (e.key === 'Escape') closeSync();
+      return;
+    }
+    if (!$('progressModal').hidden) {
+      if (e.key === 'Escape' || e.key.toLowerCase() === 'p') setProgress(false);
+      return;
+    }
+    const actions: Record<string, () => void> = {
+      ' ': togglePlay,
+      Enter: stopPlayback,
+      ArrowLeft: () => stepBar(-1),
+      ArrowRight: () => stepBar(1),
+      '[': () => setSpeed(state.speed - 5),
+      ']': () => setSpeed(state.speed + 5),
+      ',': () => setPitch(state.pitch - 1),
+      '.': () => setPitch(state.pitch + 1),
+      l: () => setLooping(!state.looping),
+      s: saveCurrentLoop,
+      m: () => setMetronome(!state.metronome, false),
+      c: () => setCountIn(!state.countIn, false),
+      f: toggleFretboard,
+      o: toggleOverview,
+      k: toggleChords,
+      x: () => api.score && editSection(Math.max(0, state.currentBar)),
+      n: addNoteHere,
+      p: () => setProgress(true),
+      w: () => setWait(!waitMode.active),
+      u: () => setTuner(true),
+      t: () => {
+        if (!hasStudioBank) return;
+        prefs.tone = activeTone() === 'studio' ? 'basic' : 'studio';
+        persistPrefs();
+        applyToneChoice();
+      },
+      b: toggleSidebar,
+      '-': () => setZoom(prefs.zoom - 10),
+      '=': () => setZoom(prefs.zoom + 10),
+      '+': () => setZoom(prefs.zoom + 10),
+      '?': () => setHelp(true),
+      '1': () => loopBarsFromHere(1),
+      '2': () => loopBarsFromHere(2),
+      '4': () => loopBarsFromHere(4),
+      '8': () => loopBarsFromHere(8),
+      Escape: () => {
+        if (anyPopupOpen()) return closePopups();
+        if (app.classList.contains('sidebar-open')) return app.classList.remove('sidebar-open');
+        if (app.classList.contains('stand')) return setStand(false);
+        if (api.playbackRange) clearLoop();
+      },
+    };
+    const action = actions[e.key.length === 1 ? e.key.toLowerCase() : e.key] ?? actions[e.key];
+    if (!action) return;
+    e.preventDefault();
+    action();
+  });
+}

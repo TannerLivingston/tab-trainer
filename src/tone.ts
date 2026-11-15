@@ -4,6 +4,10 @@
 //
 // alphaTab owns its AudioContext and connects straight to the destination, so we intercept
 // connections to the destination and route them through our chain instead.
+//
+// The chain's output normally goes to the speakers directly. The "backup" route sends it through an
+// <audio> element instead (via a media stream), a different path out of the browser that can keep
+// working when Safari's Web Audio output has gone silent.
 
 export type Tone = 'studio' | 'basic';
 
@@ -13,15 +17,20 @@ export const SOUND_BANKS = {
   basic: `${import.meta.env.BASE_URL}soundfont/sonivox.sf2`,
 } as const;
 
+export type OutputRoute = 'direct' | 'element';
+
 interface Chain {
   input: GainNode;
   wet: GainNode;
   comp: DynamicsCompressorNode;
   makeup: GainNode;
+  /** The backup route's stream and the element playing it, once used. */
+  viaElement?: { dest: MediaStreamAudioDestinationNode; el: HTMLAudioElement };
 }
 
-const chains = new Map<BaseAudioContext, Chain>();
+const chains = new Map<AudioContext, Chain>();
 let tone: Tone = 'studio';
+let route: OutputRoute = 'direct';
 const INTERNAL = Symbol('fx-internal');
 
 function impulse(ctx: BaseAudioContext, seconds: number) {
@@ -41,7 +50,7 @@ function impulse(ctx: BaseAudioContext, seconds: number) {
   return buf;
 }
 
-function chainFor(ctx: BaseAudioContext): Chain {
+function chainFor(ctx: AudioContext): Chain {
   let c = chains.get(ctx);
   if (c) return c;
   const input = ctx.createGain();
@@ -57,11 +66,32 @@ function chainFor(ctx: BaseAudioContext): Chain {
   for (const n of [input, dry, verb, wet, comp, makeup]) (n as unknown as Record<symbol, boolean>)[INTERNAL] = true;
   input.connect(dry).connect(comp);
   input.connect(verb).connect(wet).connect(comp);
-  comp.connect(makeup).connect(ctx.destination);
+  comp.connect(makeup);
   c = { input, wet, comp, makeup };
   chains.set(ctx, c);
   apply(c);
+  connectOutput(c);
   return c;
+}
+
+/** Send a chain to the speakers, directly or through an audio element. */
+function connectOutput(c: Chain) {
+  const ctx = c.makeup.context as AudioContext;
+  c.makeup.disconnect();
+  if (route === 'element') {
+    if (!c.viaElement) {
+      const dest = ctx.createMediaStreamDestination();
+      (dest as unknown as Record<symbol, boolean>)[INTERNAL] = true;
+      const el = new Audio();
+      el.srcObject = dest.stream;
+      c.viaElement = { dest, el };
+    }
+    c.makeup.connect(c.viaElement.dest);
+    c.viaElement.el.play().catch(() => {});
+  } else {
+    c.viaElement?.el.pause();
+    c.makeup.connect(ctx.destination);
+  }
 }
 
 function apply(c: Chain) {
@@ -89,7 +119,8 @@ export function installToneRouting() {
   };
   const orig = AudioNode.prototype.connect as (this: AudioNode, ...args: unknown[]) => unknown;
   AudioNode.prototype.connect = function (this: AudioNode, dest: unknown, ...rest: unknown[]) {
-    if (dest instanceof AudioDestinationNode && !(this as unknown as Record<symbol, boolean>)[INTERNAL]) {
+    // Real-time output only: offline rendering (e.g. analysing a recording) stays untouched.
+    if (dest instanceof AudioDestinationNode && dest.context instanceof AudioContext && !(this as unknown as Record<symbol, boolean>)[INTERNAL]) {
       orig.call(this, chainFor(dest.context).input, ...rest);
       return dest;
     }
@@ -100,6 +131,21 @@ export function installToneRouting() {
 export function setTone(t: Tone) {
   tone = t;
   chains.forEach(apply);
+}
+
+/** Switch every audio engine's output between the speakers directly and the backup route. */
+export function setOutputRoute(r: OutputRoute) {
+  route = r;
+  chains.forEach(connectOutput);
+}
+export const outputRoute = () => route;
+
+/**
+ * Keep the backup route's audio elements playing. Call from a click or when playback starts: a
+ * browser may refuse to start them otherwise.
+ */
+export function resumeOutput() {
+  if (route === 'element') chains.forEach((c) => c.viaElement?.el.play().catch(() => {}));
 }
 
 /** True when the studio sound bank is present (it lives in public/sounds/; `npm run fetch-sounds` restores it). */
