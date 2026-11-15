@@ -22,7 +22,7 @@ export interface ChordShape {
 
 const NAMES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
 // Interval sets (semitones above the root) → suffix. Order matters: earlier wins on ties.
-const QUALITIES: [number[], string][] = [
+export const CHORD_QUALITIES: [number[], string][] = [
   [[0, 4, 7], ''],
   [[0, 3, 7], 'm'],
   [[0, 7], '5'],
@@ -59,7 +59,7 @@ export function nameChord(pitches: number[]): string {
   let best: { root: number; suffix: string; score: number } | null = null;
   for (const root of pcs) {
     const set = pcs.map((p) => (p - root + 12) % 12).sort((a, b) => a - b).join();
-    QUALITIES.forEach(([ints, suffix], i) => {
+    CHORD_QUALITIES.forEach(([ints, suffix], i) => {
       if (ints.join() !== set) return;
       const score = (root === bass ? 100 : 0) - i;
       if (!best || score > best.score) best = { root, suffix, score };

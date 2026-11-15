@@ -4,8 +4,8 @@ import { prefersReducedMotion } from '../a11y';
 import { toast } from '../toast';
 import { type Tone } from '../tone';
 import { $, activeTone, api, app, applyTheme, hasStudioBank, isPlaying, persistPrefs, prefs, segmented, segmentedMark, setPlaying, SP, viewport } from './ctx';
-import { setWait } from './mic';
-import { fretboard, overview, waitMode } from './parts';
+import { setWait, waitOn } from './mic';
+import { fretboard, overview } from './parts';
 import { loadSoundBank } from './song';
 
 export function setPanel(cls: 'show-fretboard' | 'show-overview' | 'show-chords', btn: string, on: boolean) {
@@ -144,7 +144,18 @@ export function init() {
     prefs.waitInput = v as typeof prefs.waitInput;
     persistPrefs();
     // Switch over straight away if wait mode is on.
-    if (waitMode.active) setWait(false).then(() => setWait(true));
+    if (waitOn()) setWait(false).then(() => setWait(true));
+  });
+
+  segmented('waitFor', prefs.waitFor, (v) => {
+    prefs.waitFor = v as typeof prefs.waitFor;
+    persistPrefs();
+    if (waitOn()) setWait(false).then(() => setWait(true));
+    else
+      toast(v === 'notes' ? 'Wait mode waits for each note of the tab' : `Wait mode (W) plays the target-note game: land on ${v === 'thirds' ? "each chord's 3rd" : 'a chord tone'} on every chord change`, {
+        key: 'waitfor',
+        ms: 4000,
+      });
   });
 
   segmented('waitChords', prefs.waitChords, (v) => {

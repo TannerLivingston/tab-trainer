@@ -12,6 +12,9 @@ interface GlobalLog {
 }
 /** "start-end" (0-based bars) → date → best speed and pass count */
 type PassageLog = Record<string, Record<string, { best: number; passes: number }>>;
+/** date → game (any chord tone, or 3rds only) → chord changes hit and missed, and the best streak */
+export type TargetLog = Record<string, Partial<Record<'tones' | 'thirds', { hits: number; misses: number; best: number }>>>;
+const targetKey = (song: string) => `woodshed.targets.${song}`;
 
 // Dark-mode categorical slots, validated against the panel surface (see dataviz palette check).
 const SERIES = ['#3987e5', '#d95926', '#199e70', '#c98500', '#d55181'];
@@ -91,6 +94,22 @@ export class PracticeLog {
     write(passKey(this.song), log);
   }
 
+  /** One chord change of the target-note game, scored. */
+  recordTarget(game: 'tones' | 'thirds', hit: boolean, streak: number) {
+    if (!this.song) return;
+    const log = read<TargetLog>(targetKey(this.song), {});
+    const day = ((log[dayKey()] ??= {})[game] ??= { hits: 0, misses: 0, best: 0 });
+    if (hit) day.hits++;
+    else day.misses++;
+    day.best = Math.max(day.best, streak);
+    write(targetKey(this.song), log);
+  }
+
+  /** The target-note game's results for a song, by day. */
+  static targets(songKey: string): TargetLog {
+    return read<TargetLog>(targetKey(songKey), {});
+  }
+
   /** Fill `host` with the progress view for the current song. */
   render(host: HTMLElement, nameFor: (start: number, end: number) => string) {
     this.flush();
@@ -118,7 +137,8 @@ export class PracticeLog {
       <label class="pg-goal">Daily goal <input type="number" min="5" max="240" step="5" id="pgGoal" /> minutes</label>
       <section class="pg-chart"><h4>Practice time, last 14 days</h4><div class="pg-legend"><i style="background:${SERIES[0]}"></i>This song<i style="background:${OTHER}"></i>Other songs</div><div class="pg-plot" id="pgTime"></div></section>
       <section class="pg-chart"><h4>Passage speed: best full pass each day</h4><div class="pg-legend" id="pgSpeedLegend"></div><div class="pg-plot" id="pgSpeed"></div></section>
-      <section class="pg-table-wrap"><h4>Passages</h4><table class="pg-table" id="pgTable"></table></section>`;
+      <section class="pg-table-wrap"><h4>Passages</h4><table class="pg-table" id="pgTable"></table></section>
+      ${targetTable(PracticeLog.targets(this.song))}`;
 
     // --- Chart 1: minutes per day, this song stacked under other songs.
     const days = Array.from({ length: 14 }, (_, i) => dayKey(addDays(today, i - 13)));
@@ -159,6 +179,25 @@ export class PracticeLog {
         '</tbody>';
     }
   }
+}
+
+/** The target-note game's last two weeks for this song, newest first (nothing until it's been played). */
+function targetTable(log: TargetLog) {
+  const rows = Object.keys(log)
+    .sort()
+    .reverse()
+    .slice(0, 14)
+    .flatMap((d) =>
+      (['tones', 'thirds'] as const)
+        .filter((g) => log[d][g])
+        .map((g) => {
+          const r = log[d][g]!;
+          const pct = Math.round((r.hits / Math.max(1, r.hits + r.misses)) * 100);
+          return `<tr><td>${shortDate(d)}</td><td>${g === 'thirds' ? '3rds only' : 'Chord tones'}</td><td>${r.hits} of ${r.hits + r.misses}</td><td>${pct}%</td><td>${r.best}</td></tr>`;
+        }),
+    );
+  if (!rows.length) return '';
+  return `<section class="pg-table-wrap"><h4>Target notes: chord changes landed</h4><table class="pg-table" id="pgTargets"><thead><tr><th>Day</th><th>Aim</th><th>Landed</th><th>Accuracy</th><th>Best streak</th></tr></thead><tbody>${rows.join('')}</tbody></table></section>`;
 }
 
 // ---------------------------------------------------------------------------

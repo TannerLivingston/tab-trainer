@@ -10,8 +10,8 @@ import { $, activeTone, api, app, escapeHtml, fmtTime, prefs, type Score, segmen
 import { expectScale, setupFretboard } from './fretboardPanel';
 import { engraving } from './library';
 import { clearLoop, renderSavedLoops, setLoopBars, setLooping } from './loops';
-import { setWait } from './mic';
-import { barNotes, overview, practiceLog, scaleControls, waitMode } from './parts';
+import { refreshTargets, setWait, waitOn } from './mic';
+import { barNotes, overview, practiceLog, scaleControls } from './parts';
 import { setOriginalTempo, setSpeed, updatePitchUi } from './practice';
 import { setProgress } from './progress';
 import { closeSync, renderRecording, setSource, updateSourceButton } from './recording';
@@ -247,7 +247,7 @@ export function init() {
       if (t) rewriteTrack(t);
     }
 
-    if (waitMode.active) setWait(false);
+    if (waitOn()) setWait(false);
     if (!$('syncModal').hidden) closeSync();
     if (!$('progressModal').hidden) setProgress(false);
     state.original = captureOriginal(score);
@@ -339,6 +339,7 @@ export function init() {
     // Mute/solo/volume/pitch survive a MIDI regeneration (e.g. after switching audio source).
     applyMixer();
     state.midiReady = true;
+    refreshTargets();
     setTimeout(tryRestore);
   });
 

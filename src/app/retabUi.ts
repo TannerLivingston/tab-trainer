@@ -6,6 +6,7 @@ import { $, api, state, type Track } from './ctx';
 import { setupFretboard } from './fretboardPanel';
 import { waitMode } from './parts';
 import { updatePitchUi } from './practice';
+import { refreshTargets } from './mic';
 import { buildSongInfo, persistSong } from './song';
 import { buildTrackList } from './tracks';
 
@@ -76,6 +77,7 @@ function retabChanged(message: string) {
   setupFretboard();
   updatePitchUi();
   if (waitMode.active) waitMode.build();
+  refreshTargets();
   toast(message, { ms: 4500 });
 }
 

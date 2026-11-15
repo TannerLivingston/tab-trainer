@@ -4,8 +4,7 @@ import { align, buildTimeline, recordingEnvelope } from '../autoSync';
 import { attach, deleteRecording, describeSync, detach, type Recording, saveRecording, shift, startOnly, syncFromTaps } from '../playalong';
 import { toast } from '../toast';
 import { $, api, closePopups, escapeHtml, ICONS, setPlaying, state } from './ctx';
-import { setWait } from './mic';
-import { waitMode } from './parts';
+import { setWait, waitOn } from './mic';
 import { setCountIn } from './practice';
 
 // Audio source: the MIDI synth, or a real recording (embedded in a GP8 file, or loaded by you).
@@ -25,7 +24,7 @@ export function updateSourceButton() {
 export function setSource(recording: boolean, quiet = false) {
   if (recording && !api.score?.backingTrack) return;
   // Wait mode mutes your part in the synth; a recording already contains it.
-  if (recording && waitMode.active) setWait(false);
+  if (recording && waitOn()) setWait(false);
   state.useBackingTrack = recording;
   api.stop();
   api.settings.player.playerMode = recording ? alphaTab.PlayerMode.EnabledBackingTrack : alphaTab.PlayerMode.EnabledSynthesizer;

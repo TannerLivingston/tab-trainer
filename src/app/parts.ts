@@ -11,11 +11,13 @@ import { PracticeLog } from '../practiceLog';
 import { ScaleControls } from '../scaleControls';
 import { toast } from '../toast';
 import { noteName } from '../tuning';
+import { TargetGame } from '../targetGame';
 import { WaitMode } from '../waitMode';
 import { $, api, isPlaying, prefs, setPlaying, state } from './ctx';
 import { updateNumerals } from './chordSheet';
+import { applyLimit } from './fretboardAids';
 import { setLoopBars, setLooping } from './loops';
-import { isTargetNote, renderTuner, renderWaitHearing, renderWaitStatus, showHeard } from './mic';
+import { isTargetNote, onTargetResult, renderTargetStatus, renderTuner, renderWaitHearing, renderWaitStatus, showHeard, waitOn } from './mic';
 import { sectionAt } from './sections';
 import { persistSong } from './song';
 import { selectTrack } from './tracks';
@@ -38,6 +40,7 @@ export const scaleControls = new ScaleControls(fretboard, {
   changed: () => {
     persistSong();
     updateNumerals();
+    applyLimit();
   },
 });
 
@@ -80,14 +83,22 @@ export const waitMode = new WaitMode(api, {
   setPlaying: (p) => setPlaying(p),
 });
 
+// The target-note game: wait mode's variant that never pauses and scores each chord change.
+export const targetGame = new TargetGame({
+  onResult: (r, tally) => onTargetResult(r, tally),
+  onTarget: () => renderTargetStatus(),
+});
+
 export const midiIn = new MidiInput((midi) => {
   waitMode.onMidiNote(midi);
-  if (waitMode.active) showHeard(noteName(midi), 1, isTargetNote(midi));
+  targetGame.onMidiNote(midi, state.pitch);
+  if (waitOn()) showHeard(noteName(midi), 1, isTargetNote(midi));
 });
 
 export const listener = new PitchListener((r) => {
   waitMode.onPitch(r);
-  if (waitMode.active) renderWaitHearing(r);
+  targetGame.onPitch(r, state.pitch);
+  if (waitOn()) renderWaitHearing(r);
   if (!$('tunerModal').hidden) renderTuner(r);
 });
 

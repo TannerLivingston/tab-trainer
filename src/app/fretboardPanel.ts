@@ -6,7 +6,8 @@ import type { SongState } from '../storage';
 import { noteName, tuningInfo } from '../tuning';
 import { setupChords, updateNumerals } from './chordSheet';
 import { $, api, type Beat, escapeHtml, state, trackColor } from './ctx';
-import { moveWaitMute } from './mic';
+import { limitClick, refreshAids } from './fretboardAids';
+import { moveWaitMute, refreshTargets } from './mic';
 import { fretboard, scaleControls, waitMode } from './parts';
 import { updateRetabUi } from './retabUi';
 
@@ -22,11 +23,13 @@ export function setupFretboard() {
   setupChords();
   updateRetabUi();
   if (waitMode.active && trackChanged) moveWaitMute();
+  if (trackChanged) refreshTargets();
   if (!tun) {
     $('fbTrack').textContent = `${track.name} has no fretboard`;
     fretboard.setup(['E', 'B', 'G', 'D', 'A', 'E'], 0);
     fretboard.show([]);
     refreshScale();
+    refreshAids();
     return;
   }
   $('fbTrack').innerHTML = `<i style="background:${trackColor(track.index)}"></i>${escapeHtml(track.name)} · ${escapeHtml(tun.name)}${tun.capo ? ` · capo ${tun.capo}` : ''}`;
@@ -35,9 +38,11 @@ export function setupFretboard() {
   fretboard.onNoteClick = (s, fret) => {
     const midi = staff.tuning[s] + fret + state.pitch;
     pluck(midi);
+    limitClick(staff.tuning[s] + fret);
     return noteName(midi);
   };
   fretboard.show([]);
+  refreshAids();
 }
 
 /** A newly opened song's saved scale, applied once its fretboard is set up. */

@@ -856,6 +856,14 @@ input[type='range']::-moz-range-thumb { width: 12px; height: 12px; border-radius
 .wp-level::after { content: ''; position: absolute; inset: auto 0 0; height: calc(var(--level, 0) * 100%); background: var(--green); transition: height .08s; }
 .wp-stats { margin-left: 6px; padding-left: 10px; border-left: 1px solid var(--line-2); color: var(--dim); font-size: 12px; }
 .wp-stats b { color: var(--muted) !important; font-size: 12px !important; }
+.wp-last { margin-left: 6px; padding-left: 10px; border-left: 1px solid var(--line-2); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.wp-last.hit { color: var(--green); }
+.wp-last.miss { color: var(--red); }
+.wait-pill.hit { animation: wp-hit .5s ease-out; }
+.wait-pill.miss { animation: wp-miss .5s ease-out; }
+@keyframes wp-hit { from { box-shadow: 0 0 0 4px rgba(94,194,122,.55), 0 10px 30px rgba(0,0,0,.45); } }
+@keyframes wp-miss { from { box-shadow: 0 0 0 4px rgba(229,83,75,.5), 0 10px 30px rgba(0,0,0,.45); } }
+@media (prefers-reduced-motion: reduce) { .wait-pill.hit, .wait-pill.miss { animation: none; } }
 .wp-mic, .wp-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 6px var(--green); animation: pulse-dot 1.4s ease-in-out infinite; }
 .wp-dot { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
 @keyframes pulse-dot { 50% { opacity: .35; } }
@@ -972,7 +980,7 @@ input[type='range']:focus-visible { outline-offset: 4px; }
 
 /* ---------- fretboard scale overlay ---------- */
 .fretboard-head { flex-wrap: wrap; row-gap: 4px; }
-.fb-scale-ctl { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.fb-scale-ctl { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-width: 0; max-width: 100%; }
 .select.mini { height: 24px; padding: 0 6px; font-size: 12px; max-width: 170px; }
 .fb-scale-info { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px; }
 .fb-window { fill: var(--accent); opacity: .08; }
@@ -983,6 +991,36 @@ input[type='range']:focus-visible { outline-offset: 4px; }
 .fb-sc.fb-root circle { fill: #5a3a1c; stroke: #f2a33a; stroke-width: 1.6; }
 .fb-sc.fb-root text { fill: #f6c27a; }
 @media (max-width: 700px) { .fb-scale-info { display: none; } .fb-legend { display: none; } }
+/* Chord tones that follow the music, and limits that help */
+.fb-scale.fb-dim { opacity: .4; }
+.fb-ct, .fb-ctn, .fb-pick, .fb-mark, .fb-shade { pointer-events: none; }
+.fb-ct circle { fill: #12332d; stroke: #4fd1b5; stroke-width: 1.5; }
+.fb-ct text { fill: #c4f3e8; font: 700 8.5px Inter, sans-serif; }
+.fb-ct text.fb-small { font-size: 7px; letter-spacing: -.3px; }
+.fb-ct.fb-ct-root circle { fill: #4fd1b5; stroke: #bff3e6; }
+.fb-ct.fb-ct-root text { fill: #06231d; }
+.fb-ct.fb-ct-third circle { stroke-width: 2.4; }
+.fb-ctn circle { fill: none; stroke: #4fd1b5; stroke-width: 1.4; stroke-dasharray: 3 2.5; opacity: .9; }
+.fb-out { opacity: .18; }
+.fb-shade { fill: #0d0a07; opacity: .62; }
+.fb-pick circle { fill: #2a2140; stroke: #b69cff; stroke-width: 1.5; }
+.fb-pick text { fill: #e6dcff; font: 700 8px Inter, sans-serif; }
+.fb-pick text.fb-small { font-size: 6.5px; letter-spacing: -.3px; }
+.fb-mark circle { fill: none; stroke: #f2d13a; stroke-width: 2; }
+.fb-mark text { fill: #f2d13a; font: 700 8px Inter, sans-serif; }
+.fb-mark text.fb-small { font-size: 6.5px; letter-spacing: -.3px; }
+.lg.ct { background: #4fd1b5; }
+.lg.ctn { background: transparent; border: 1.5px dashed #4fd1b5; }
+.lg-ct { display: none; align-items: center; }
+.chord-tones-on .lg-ct { display: inline-flex; }
+.chip-toggle { height: 24px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--line-2); background: transparent; color: var(--muted); font: 600 12px Inter, sans-serif; cursor: pointer; white-space: nowrap; }
+.chip-toggle:hover { color: var(--text); }
+.chip-toggle[aria-pressed="true"] { background: rgba(79, 209, 181, .14); border-color: #4fd1b5; color: var(--text); }
+.chip-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.fb-ct-now { color: var(--text); font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.fb-ct-now span { color: var(--muted); font-weight: 500; }
+.fb-notes { width: 7.5em; cursor: text; }
+.segmented.nowrap button { white-space: nowrap; }
 
 /* ---------- sound check ---------- */
 .sc-intro { color: var(--muted); margin: 0 0 10px; }

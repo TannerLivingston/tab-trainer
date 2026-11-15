@@ -30,6 +30,29 @@ export interface ScaleOverlay {
   window: [number, number] | null;
 }
 
+/** A chord's notes, lit up over the scale while it sounds (roadmap #9). */
+export interface ChordOverlay {
+  name: string;
+  root: number;
+  /** Pitch class → role in the chord (R, ♭3, 5, ♭7…). */
+  tones: Map<number, string>;
+}
+
+/**
+ * Limits that help (roadmap #11): grey out all but some strings or some notes, and ring notes to
+ * aim for. A visual aid only; nothing is enforced.
+ */
+export interface NeckLimit {
+  /** String indices (0 = highest) left playable, or null for all. */
+  strings: number[] | null;
+  /** Pitch classes left playable, or null for all; each is marked across the neck. */
+  notes: number[] | null;
+  /** Pitch classes ringed as a reminder (e.g. start phrases on the 5th). */
+  mark: number[] | null;
+  /** Spelled name for a pitch class, for the marks' labels. */
+  name: (pc: number) => string;
+}
+
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const INLAYS = [3, 5, 7, 9, 15, 17, 19, 21];
 const DOUBLE_INLAYS = [12, 24];
@@ -49,6 +72,11 @@ export class Fretboard {
   private capo = 0;
   private scale: ScaleOverlay | null = null;
   private scaleLayer: SVGGElement;
+  private chord: ChordOverlay | null = null;
+  private nextChord: ChordOverlay | null = null;
+  private chordLayer: SVGGElement;
+  private limit: NeckLimit | null = null;
+  private limitLayer: SVGGElement;
   private readonly frets = 24;
   private readonly width = 1200;
   private readonly nutX = 66;
@@ -69,6 +97,8 @@ export class Fretboard {
     this.svg = el('svg', { class: 'fb-svg' });
     this.notesLayer = el('g', {});
     this.scaleLayer = el('g', {});
+    this.chordLayer = el('g', {});
+    this.limitLayer = el('g', {});
     this.hitLayer = el('g', {});
     host.appendChild(this.svg);
     this.setup(['E', 'B', 'G', 'D', 'A', 'E'], 0);
@@ -83,7 +113,47 @@ export class Fretboard {
   setScale(scale: ScaleOverlay | null) {
     this.scale = scale;
     this.drawScale();
+    this.drawLimit();
+    this.drawChord();
     this.lastKey = '';
+  }
+
+  private chordKey = '';
+  /**
+   * Light up the chord that's sounding (labelled R, 3, 5, 7…) with the scale dimmed behind it, and
+   * the next chord's notes in dashed rings. Null for either hides it. Cheap when nothing changed.
+   */
+  setChord(current: ChordOverlay | null, next: ChordOverlay | null = null) {
+    const key = `${current?.name ?? ''}|${current?.root ?? ''}>${next?.name ?? ''}|${next?.root ?? ''}`;
+    if (key === this.chordKey) return;
+    this.chordKey = key;
+    this.chord = current;
+    this.nextChord = next;
+    this.drawChord();
+  }
+
+  /** Grey out part of the neck (or with null, none of it). */
+  setLimit(limit: NeckLimit | null) {
+    this.limit = limit;
+    this.drawScale();
+    this.drawLimit();
+    this.drawChord();
+  }
+
+  /** Whether a spot is left playable by the current limit. */
+  private allowed(string: number, pc: number) {
+    const l = this.limit;
+    return !l || ((!l.strings || l.strings.includes(string)) && (!l.notes || l.notes.includes(pc)));
+  }
+
+  /** The frets the overlays cover: the scale's hand position, or the whole neck above the capo. */
+  private span(): [number, number] {
+    const [lo, hi] = this.scale?.window ?? [this.capo, this.frets];
+    return [Math.max(lo, this.capo), Math.min(hi, this.frets)];
+  }
+
+  private pcAt(string: number, fret: number) {
+    return (((this.tuning[string] + fret) % 12) + 12) % 12;
   }
 
   private mirror(x: number) {
@@ -176,8 +246,12 @@ export class Fretboard {
     }
 
     this.scaleLayer = el('g', { class: 'fb-scale' });
-    this.svg.append(this.scaleLayer);
+    this.limitLayer = el('g', { class: 'fb-limits' });
+    this.chordLayer = el('g', { class: 'fb-chord' });
+    this.svg.append(this.scaleLayer, this.limitLayer, this.chordLayer);
     this.drawScale();
+    this.drawLimit();
+    this.drawChord();
 
     this.notesLayer = el('g', {});
     this.svg.append(this.notesLayer);
@@ -242,11 +316,75 @@ export class Fretboard {
         const x = this.noteX(f);
         const y = this.rowY(s);
         const root = pc === scale.root;
-        const g = el('g', { class: `fb-sc${root ? ' fb-root' : ''}` });
+        const g = el('g', { class: `fb-sc${root ? ' fb-root' : ''}${this.allowed(s, pc) ? '' : ' fb-out'}` });
         g.append(el('circle', { cx: x, cy: y, r: 7 }));
         const label = this.opts.labels === 'frets' ? String(f - this.capo) : this.opts.labels === 'intervals' ? degree : scale.name(pc);
         g.append(this.label(x, y, label));
         this.scaleLayer.append(g);
+      }
+    }
+  }
+
+  private drawChord() {
+    this.chordLayer.replaceChildren();
+    // The scale steps back while a chord is lit, so the chord tones stand out.
+    this.scaleLayer.classList.toggle('fb-dim', !!this.chord);
+    if (!this.tuning.length || (!this.chord && !this.nextChord)) return;
+    const n = this.labels.length;
+    const [lo, hi] = this.span();
+    const next = this.nextChord;
+    const cur = this.chord;
+    for (let s = 0; s < n; s++) {
+      for (let f = lo; f <= hi; f++) {
+        const pc = this.pcAt(s, f);
+        const x = this.noteX(f);
+        const y = this.rowY(s);
+        const out = this.allowed(s, pc) ? '' : ' fb-out';
+        // Next chord first: its rings sit around the current chord's dots where they share a note.
+        if (next?.tones.has(pc)) {
+          const g = el('g', { class: `fb-ctn${out}` });
+          g.append(el('circle', { cx: x, cy: y, r: 9.5 }));
+          this.chordLayer.append(g);
+        }
+        const role = cur?.tones.get(pc);
+        if (!role) continue;
+        const g = el('g', { class: `fb-ct${pc === cur!.root ? ' fb-ct-root' : role === '3' || role === '♭3' ? ' fb-ct-third' : ''}${out}` });
+        g.append(el('circle', { cx: x, cy: y, r: 7.5 }));
+        g.append(this.label(x, y, role));
+        this.chordLayer.append(g);
+      }
+    }
+  }
+
+  private drawLimit() {
+    this.limitLayer.replaceChildren();
+    const l = this.limit;
+    if (!l || !this.tuning.length) return;
+    const n = this.labels.length;
+    const x0 = Math.min(this.fretX(0), this.fretX(this.frets));
+    const x1 = Math.max(this.fretX(0), this.fretX(this.frets));
+    // Shade the strings you're leaving alone.
+    if (l.strings) {
+      for (let s = 0; s < n; s++) {
+        if (l.strings.includes(s)) continue;
+        this.limitLayer.append(el('rect', { x: x0, y: this.rowY(s) - this.rowGap / 2, width: x1 - x0, height: this.rowGap, class: 'fb-shade' }));
+      }
+    }
+    // Mark every place the chosen notes (or the reminder notes) fall.
+    const [lo, hi] = this.span();
+    for (let s = 0; s < n; s++) {
+      if (l.strings && !l.strings.includes(s)) continue;
+      for (let f = lo; f <= hi; f++) {
+        const pc = this.pcAt(s, f);
+        const pick = !!l.notes?.includes(pc);
+        const mark = !!l.mark?.includes(pc);
+        if (!pick && !mark) continue;
+        const x = this.noteX(f);
+        const y = this.rowY(s);
+        const g = el('g', { class: mark ? 'fb-mark' : 'fb-pick' });
+        g.append(el('circle', { cx: x, cy: y, r: mark ? 10.5 : 7.5 }));
+        g.append(this.label(x, y, l.name(pc)));
+        this.limitLayer.append(g);
       }
     }
   }

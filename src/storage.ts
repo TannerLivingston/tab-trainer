@@ -33,6 +33,20 @@ export interface Prefs {
   audioOutput: 'direct' | 'element';
   /** The last practice exercise written (its id), so the Practice dialog opens where you left it. */
   practice: string;
+  /** Wait mode waits for each note of the tab, or plays the target-note game (chord tones, or 3rds only). */
+  waitFor: 'notes' | 'tones' | 'thirds';
+  /** Chord tones lit on the fretboard as the music plays: for practice exercises, and for songs from files. */
+  chordTones: { practice: boolean; songs: boolean };
+  /** Limits that help: grey out part of the neck. */
+  neckLimit: NeckLimitPref;
+}
+
+export interface NeckLimitPref {
+  mode: 'none' | 'string' | 'strings23' | 'three' | 'five';
+  /** For 'string': which one (0 = highest). */
+  string: number;
+  /** For 'three': pitch classes you picked (empty = the key's 1, 3 and 5). */
+  notes: number[];
 }
 
 export type PedalAction = 'none' | 'playpause' | 'restart' | 'prev' | 'next' | 'loop' | 'nextchunk' | 'slower' | 'faster';
@@ -97,6 +111,9 @@ const DEFAULT_PREFS: Prefs = {
   waitChords: 'full',
   audioOutput: 'direct',
   practice: '',
+  waitFor: 'notes',
+  chordTones: { practice: true, songs: false },
+  neckLimit: { mode: 'none', string: 0, notes: [] },
 };
 
 function read<T>(key: string): Partial<T> | null {

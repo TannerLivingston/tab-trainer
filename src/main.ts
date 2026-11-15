@@ -7,6 +7,7 @@ import { prefs } from './app/ctx'; // the player, preferences and shared state c
 import './app/parts'; // fretboard, overview, bar notes, wait mode, mic, practice log
 import * as chordSheet from './app/chordSheet';
 import * as exercise from './app/exercise';
+import * as fretboardAids from './app/fretboardAids';
 import * as keyboard from './app/keyboard';
 import * as library from './app/library';
 import * as loops from './app/loops';
@@ -25,7 +26,7 @@ import * as transport from './app/transport';
 import * as view from './app/view';
 import './style.css';
 
-for (const m of [menus, library, exercise, song, tracks, loops, practice, view, recording, transport, chordSheet, retabUi, progress, pedals, stand, mic, soundCheck, keyboard]) m.init();
+for (const m of [menus, library, exercise, song, tracks, loops, practice, view, recording, transport, chordSheet, fretboardAids, retabUi, progress, pedals, stand, mic, soundCheck, keyboard]) m.init();
 
 // ?file=<name> opens a demo (or, locally, a sample) directly: handy for links and testing.
 const params = new URLSearchParams(location.search);

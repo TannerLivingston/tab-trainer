@@ -29,9 +29,12 @@ Open the URL Vite prints. Drop a file on the window, use **Open file**, or pick 
 - **Re-fingering:** play the same notes in one hand position (1–12) or with the least hand movement, for the whole track or just the looped bars. Ties stay put, and slides and hammer-ons stay on their string.
 - **Live fretboard:** shows the notes sounding now and dashed rings for what comes next. It can label notes by name, fret number or scale interval, flip for left-handed players, and plays any note you click on it (string names give open-string references).
 - **Scales on the neck:** major, minor, pentatonics, blues, Dorian, Mixolydian and harmonic minor behind the live notes, across the whole neck or one hand position. *Auto* detects the key of the loop or the section you're in (falling back to the whole song).
+- **Chord tones that follow the music:** as a song plays, the fretboard dims the scale and lights up the current chord's notes labelled by role (R, 3, 5, ♭7, ♭3…), with the next chord's notes in dashed rings shortly before the change (round to the start of a loop, too). Chords come from the song's chord names, or from strummed chords in the tab. The *Chord tones* toggle next to the scale controls is on by default for practice exercises and off for files, and each choice is remembered.
+- **Limits that help:** one *Limits* menu on the fretboard greys out the rest of the neck: one string only, strings 2–3 only, or three notes only (type them, like `A C E`, or click notes on the neck; the key's 1–3–5 by default). *Start phrases on the 5th* rings every 5th of the chord (or key) as a reminder. A visual aid; nothing is enforced.
 - **Microphone:**
   - **Tuner (`U`):** shows the note, cents sharp or flat, and the nearest string.
   - **Wait mode (`W`):** mutes your part and pauses at each of your notes until it hears you play it, tallying notes played in time against notes it had to wait for. Chords are checked whole (every chord tone, one may be missing from big chords) or, if you prefer, any note counts. It can also listen to a **MIDI instrument** or MIDI guitar pickup (Chrome, Edge, Firefox).
+  - **Target-note game:** set wait mode to *Chord tones* or *3rds* (Display → Wait for), or press `W` on a backing track. The music keeps going; on beat 1 of each chord you land on one of its chord tones (or only its 3rd), and every chord change counts as a hit or a miss, with a running tally and streak. Results go into the practice log and show in Progress (`P`).
 - **Play along with a recording:** load an MP3/M4A of the song and it's **synced automatically**: the app finds where bar 1 starts and follows the band if it speeds up or slows down. Or tap Space on beat 1 of each bar (with ±5 s skips for long intros), then nudge. Loops and speed changes then apply to the real recording. GP8 files with embedded audio work the same way.
 - **Phones and tablets:** a responsive layout with touch-sized controls, plus **music-stand mode**: full screen, just the sheet and a floating transport. The screen stays awake while playing. The installed app respects the notch and home indicator. (On iPhone the ring/silent switch mutes playback, as for most web audio.)
 - **Accessibility:** keyboard-operable throughout, labelled controls, proper dialogs, and 4.5:1 text contrast in both themes. It honours reduced-motion, and axe-core reports zero violations.
@@ -47,7 +50,7 @@ Press `?` in the app for all keyboard shortcuts.
 
 ```bash
 npm run check      # type-check and unit tests
-npm run test:e2e   # browser tests: dialogs, wait mode with a synthesised mic, a practice backing track, axe-core audit
+npm run test:e2e   # browser tests: dialogs, wait mode and the target-note game with a synthesised mic, a practice backing track, axe-core audit
 ```
 
 The browser tests start their own dev server and need Chromium for Playwright once: `npx playwright-core install chromium`.

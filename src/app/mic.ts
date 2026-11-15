@@ -1,13 +1,15 @@
-// Microphone and MIDI input: wait mode and the tuner.
+// Microphone and MIDI input: wait mode (and its target-note game) and the tuner.
 import { MidiInput } from '../midiInput';
 import { type PitchReading } from '../pitch';
 import { pluck } from '../pluck';
 import { toast } from '../toast';
 import { noteName, tuningInfo } from '../tuning';
+import { makeTargets, type TargetMode, type TargetResult, type TargetTally } from '../targetGame';
 import { type WaitStatus } from '../waitMode';
 import { $, api, app, type Beat, closePopups, escapeHtml, prefs, state } from './ctx';
+import { chordSpans, spellPc } from './fretboardAids';
 import { fretNotes } from './fretboardPanel';
-import { fretboard, listener, midiIn, waitMode } from './parts';
+import { fretboard, listener, midiIn, practiceLog, targetGame, waitMode } from './parts';
 import { setSource } from './recording';
 
 export let waitMuted: { track: number; wasMuted: boolean } | null = null;
@@ -39,8 +41,11 @@ function micErrorMessage(err: unknown) {
   return `Microphone unavailable${name ? ` (${name}${msg ? `: ${msg}` : ''})` : ''}.`;
 }
 
+/** Wait mode is on: waiting for each note, or playing the target-note game. */
+export const waitOn = () => waitMode.active || targetGame.active;
+
 function releaseMic() {
-  if (!waitMode.active && $('tunerModal').hidden) listener.stop();
+  if (!waitOn() && $('tunerModal').hidden) listener.stop();
 }
 
 function muteForWait(on: boolean) {
@@ -81,16 +86,44 @@ async function startWaitInput(): Promise<string | null> {
   return (await ensureMic()) ? 'listening with the microphone' : null;
 }
 
+/**
+ * Which target-note game wait mode plays, or null to wait for each note of the tab. A backing
+ * track's lead part has no notes, so there the game is the only thing wait mode can do.
+ */
+function gameMode(): TargetMode | null {
+  if (prefs.waitFor !== 'notes') return prefs.waitFor;
+  const track = api.score?.tracks[state.fbTrack];
+  const hasNotes = !!track?.staves[0]?.bars.some((b) => b.voices.some((v) => v.beats.some((x) => !x.isRest && x.notes.length)));
+  return hasNotes ? null : 'tones';
+}
+
+let game: TargetMode = 'tones';
+let lastResult: TargetResult | null = null;
+
 export async function setWait(on: boolean) {
   if (!api.score) return;
+  const mode = on ? gameMode() : null;
+  if (on && mode && !chordSpans().length) {
+    toast('No chords to aim for here: the target-note game needs chord names in the song, or strummed chords in the tab.', { ms: 5000 });
+    return;
+  }
   const how = on ? await startWaitInput() : null;
   if (on && !how) return;
-  if (on) {
+  if (on && mode) {
+    game = mode;
+    lastResult = null;
+    targetGame.start(makeTargets(chordSpans(), mode), api.tickPosition);
+    toast(
+      `Target notes: land on ${mode === 'thirds' ? "each chord's 3rd" : 'a chord tone'} on beat 1 of every chord. The music keeps going (${how}; headphones help the mic hear only you).`,
+      { ms: 6000 },
+    );
+  } else if (on) {
     if (state.useBackingTrack) setSource(false, true);
     muteForWait(true);
     waitMode.start();
     toast(`Wait mode: ${api.score.tracks[state.fbTrack].name} is muted. You play it; playback waits for each note (${how}).`, { ms: 5000 });
   } else {
+    targetGame.stop();
     waitMode.stop();
     muteForWait(false);
     midiIn.stop();
@@ -98,6 +131,42 @@ export async function setWait(on: boolean) {
   }
   app.classList.toggle('wait-on', on);
   $('waitBtn').classList.toggle('on', on);
+}
+
+/** The song's chords moved (new MIDI, another track, a re-fingering): aim at the new ones. */
+export function refreshTargets() {
+  if (targetGame.active) targetGame.setTargets(makeTargets(chordSpans(), game));
+}
+
+export function onTargetResult(r: TargetResult, tally: TargetTally) {
+  lastResult = r;
+  practiceLog.recordTarget(game, r.hit, tally.streak);
+  renderTargetStatus();
+  const pill = $('waitPill');
+  pill.classList.remove('hit', 'miss');
+  void pill.offsetWidth; // restart the flash
+  pill.classList.add(r.hit ? 'hit' : 'miss');
+}
+
+/** The wait pill during the target-note game: what to land on next, what you played, the tally. */
+export function renderTargetStatus() {
+  const pill = $('waitPill');
+  if (!targetGame.active) return;
+  // Past the last chord of a loop, the next one to land on is back at its start.
+  const range = api.isLooping ? api.playbackRange : null;
+  const t = targetGame.current ?? (range ? targetGame.targetFrom(range.startTick) : null);
+  const tl = targetGame.tally;
+  pill.classList.add('show');
+  pill.classList.remove('waiting');
+  pill.dataset.hits = String(tl.hits);
+  pill.dataset.misses = String(tl.misses);
+  const name = t ? escapeHtml(t.chord.name) : '';
+  const aim = !t ? 'Done: no more chords' : t.role === 'third' ? `Land on the 3rd of <b>${name}</b> (${spellPc(t.chord.third!)})` : `Land on a chord tone of <b>${name}</b>`;
+  const r = lastResult;
+  const last = r
+    ? `<span class="wp-last ${r.hit ? 'hit' : 'miss'}">${r.hit ? '✓' : '✗'} ${r.heard === null ? 'nothing heard' : `${spellPc(r.heard)}${r.heardRole ? ` (${r.heardRole})` : ''}`} on ${escapeHtml(r.target.chord.name)}</span>`
+    : '';
+  pill.innerHTML = `<span class="wp-mic"></span>${aim}<span class="wp-heard" title="What the microphone hears"><span class="wp-level"></span>hearing <i>–</i></span>${last}<span class="wp-stats"><b>${tl.hits}</b> hit · <b>${tl.misses}</b> missed${tl.streak > 1 ? ` · streak <b>${tl.streak}</b>` : ''}</span>`;
 }
 
 function describeTarget(beat: Beat) {
@@ -130,7 +199,10 @@ export function renderWaitStatus(s: WaitStatus) {
 // Live "hearing" readout, so it's obvious whether the mic picks up your guitar and which note.
 let hearingAt = 0;
 
-export const isTargetNote = (midi: number) => !!waitMode.current?.pitches.some((p) => (midi - state.pitch - p) % 12 === 0);
+export const isTargetNote = (midi: number) =>
+  targetGame.active
+    ? !!targetGame.current?.pcs.includes((((midi - state.pitch) % 12) + 12) % 12)
+    : !!waitMode.current?.pitches.some((p) => (midi - state.pitch - p) % 12 === 0);
 
 export function showHeard(text: string, level: number, match: boolean) {
   const el = document.querySelector<HTMLElement>('#waitPill .wp-heard');
@@ -209,7 +281,7 @@ export function renderTuner(r: PitchReading) {
 }
 
 export function init() {
-  $('waitBtn').onclick = () => setWait(!waitMode.active);
+  $('waitBtn').onclick = () => setWait(!waitOn());
 
   $('tunerMenuBtn').onclick = () => setTuner(true);
 

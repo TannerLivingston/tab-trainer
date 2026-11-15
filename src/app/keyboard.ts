@@ -5,8 +5,7 @@ import { setPractice } from './exercise';
 import { $, activeTone, api, app, closePopups, hasStudioBank, persistPrefs, POPUPS, prefs, state, stopPlayback, togglePlay } from './ctx';
 import { addNoteHere, clearLoop, loopBarsFromHere, moveLoop, resizeLoop, saveCurrentLoop, setLooping } from './loops';
 import { setAbout, setHelp } from './menus';
-import { setTuner, setWait } from './mic';
-import { waitMode } from './parts';
+import { setTuner, setWait, waitOn } from './mic';
 import { keyLabel, learningPedal, renderPedals, runPedal, setLearningPedal } from './pedals';
 import { setCountIn, setMetronome, setPitch, setSpeed } from './practice';
 import { setProgress } from './progress';
@@ -116,7 +115,7 @@ export function init() {
       x: () => api.score && editSection(Math.max(0, state.currentBar)),
       n: addNoteHere,
       p: () => setProgress(true),
-      w: () => setWait(!waitMode.active),
+      w: () => setWait(!waitOn()),
       u: () => setTuner(true),
       t: () => {
         if (!hasStudioBank) return;

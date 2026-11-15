@@ -118,6 +118,14 @@
                 </div>
               </div>
               <div class="menu-row">
+                <span>Wait for</span>
+                <div class="segmented small nowrap" id="waitFor">
+                  <button data-value="notes" title="Each note of the tab: playback waits until you play it">Notes</button>
+                  <button data-value="tones" title="Target-note game: land on a chord tone on beat 1 of each chord; playback keeps going">Chord tones</button>
+                  <button data-value="thirds" title="Target-note game, harder: land on each chord's 3rd on beat 1; playback keeps going">3rds</button>
+                </div>
+              </div>
+              <div class="menu-row">
                 <span>Chords</span>
                 <div class="segmented small" id="waitChords">
                   <button data-value="full" title="Wait until every note of the chord is heard">Whole chord</button>
@@ -279,9 +287,13 @@
             <select class="select mini" id="scaleType" aria-label="Scale" hidden></select>
             <select class="select mini" id="scalePos" aria-label="Hand position" title="Show one hand position, or the whole neck" hidden></select>
             <span class="fb-scale-info" id="scaleInfo" hidden></span>
+            <button class="chip-toggle" id="chordTonesBtn" aria-pressed="false" hidden title="Chord tones: light up the notes of the chord that's playing (R, 3, 5, 7) over the scale, with the next chord's notes in dashed rings">Chord tones</button>
+            <span class="fb-ct-now" id="chordNow" hidden></span>
+            <select class="select mini" id="neckLimit" aria-label="Limits" title="Limits that help: grey out part of the neck to play with less (a visual aid; nothing is enforced)"></select>
+            <input class="select mini fb-notes" id="limitNotes" type="text" maxlength="20" aria-label="Your three notes" title="The three notes to play with, like A C E (or click notes on the neck)" placeholder="A C E" hidden />
           </span>
           <span class="fb-legend">
-            <i class="lg note"></i>now <i class="lg next"></i>next <i class="lg harm"></i>harmonic <i class="lg dead"></i>muted
+            <i class="lg note"></i>now <i class="lg next"></i>next <span class="lg-ct"><i class="lg ct"></i>chord tone <i class="lg ctn"></i>next chord</span> <i class="lg harm"></i>harmonic <i class="lg dead"></i>muted
             <span class="fb-tip">· click any fret to hear it</span>
           </span>
         </div>
