@@ -139,7 +139,7 @@ function el(tag: string, attrs: Record<string, string | number>) {
 }
 
 /** Classic chord-box diagram: strings vertical (low string on the left), frets horizontal. */
-export function chordDiagram(shape: ChordShape): SVGSVGElement {
+export function chordDiagram(shape: Pick<ChordShape, 'frets' | 'barre'>): SVGSVGElement {
   const lowToHigh = [...shape.frets].reverse();
   const n = lowToHigh.length;
   const played = lowToHigh.filter((f) => f > 0);

@@ -451,6 +451,24 @@
       </div>
     </div>
 
+    <div class="modal" id="practiceModal" hidden>
+      <div class="modal-card wide practice-card">
+        <div class="modal-head"><h2>Practice</h2><button class="icon-btn" id="practiceClose" title="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg></button></div>
+        <p class="sc-intro">The app writes the exercise as a song, so looping, the speed trainer, wait mode, the fretboard and the chord sheet all work on it.</p>
+        <div class="px-form" id="pxForm">
+          <div class="px-fields" id="pxFields"></div>
+          <section class="px-key" id="pxKey" aria-labelledby="pxKeyTitle">
+            <h3 id="pxKeyTitle">Chords in the key</h3>
+            <div class="px-chords" id="pxChords"></div>
+          </section>
+          <div class="px-foot">
+            <p class="px-problem" id="pxProblem" role="status"></p>
+            <button class="btn primary" id="pxCreate">Create</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <div class="modal" id="tunerModal" hidden>
       <div class="modal-card tuner-card">
         <div class="modal-head"><h2>Tuner <span class="modal-sub" id="tunerTuning"></span></h2><button class="icon-btn" id="tunerClose"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg></button></div>

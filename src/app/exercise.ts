@@ -1,0 +1,187 @@
+// The Practice dialog: pick an exercise type and its settings, and the app writes it as a song and
+// opens it like any file. Each type's fields come from its definition (src/practice), so a new
+// exercise type shows up here without changes.
+import { chordDiagram } from '../chords';
+import { EXERCISE_TYPES, type ExerciseType, exerciseType, type Field, makeExercise, parseExerciseId, type Settings } from '../practice';
+import { exerciseOf, exerciseScore } from '../practice/score';
+import { pluck } from '../pluck';
+import { keyName } from '../scales';
+import { toast } from '../toast';
+import { $, api, closePopups, escapeHtml, persistPrefs, prefs, state } from './ctx';
+import { loadScore } from './library';
+
+let current: { type: ExerciseType; settings: Settings } = { type: EXERCISE_TYPES[0], settings: { ...EXERCISE_TYPES[0].defaults } };
+
+/** Settings you were editing when the dialog closed, kept while the same song stays open. */
+let draft: { score: unknown; value: typeof current } | null = null;
+
+/** Where the dialog starts: your draft, the exercise that's open, the last one written, or the defaults. */
+function startingPoint() {
+  if (draft && draft.score === api.score) return draft.value;
+  const open = exerciseOf(api.score);
+  const type = open && exerciseType(open.typeId);
+  if (open && type) return { type, settings: { ...open.settings } };
+  return (prefs.practice && parseExerciseId(prefs.practice)) || current;
+}
+
+export function setPractice(open: boolean) {
+  closePopups();
+  if (open) {
+    current = startingPoint();
+    render();
+  } else draft = { score: api.score, value: current };
+  $('practiceModal').hidden = !open;
+}
+
+function control(field: Field<Settings>): HTMLElement {
+  const id = `px-${field.id}`;
+  let input: HTMLInputElement | HTMLSelectElement;
+  if (field.kind === 'select') {
+    const sel = document.createElement('select');
+    sel.className = 'select';
+    const groups = new Map<string, HTMLElement>();
+    for (const o of field.options ?? []) {
+      let parent: HTMLElement = sel;
+      if (o.group) {
+        if (!groups.has(o.group)) {
+          const g = document.createElement('optgroup');
+          g.label = o.group;
+          sel.append(g);
+          groups.set(o.group, g);
+        }
+        parent = groups.get(o.group)!;
+      }
+      parent.append(new Option(o.label, o.value));
+    }
+    input = sel;
+  } else {
+    const box = document.createElement('input');
+    box.className = 'px-input';
+    box.type = field.kind;
+    box.autocomplete = 'off';
+    box.spellcheck = false;
+    if (field.placeholder) box.placeholder = field.placeholder;
+    if (field.min !== undefined) box.min = String(field.min);
+    if (field.max !== undefined) box.max = String(field.max);
+    input = box;
+  }
+  input.id = id;
+  input.dataset.field = field.id;
+  const update = () => {
+    current.settings = field.set(current.settings, input.value);
+    refresh(input);
+  };
+  // Text updates as you type; selects and numbers when they change.
+  input.addEventListener(field.kind === 'text' ? 'input' : 'change', update);
+  const wrap = document.createElement('div');
+  wrap.className = `px-field${field.kind === 'text' ? ' px-wide' : ''}`;
+  const label = document.createElement('label');
+  label.htmlFor = id;
+  label.textContent = field.label;
+  wrap.append(label, input);
+  return wrap;
+}
+
+function render() {
+  const { type } = current;
+  const host = $('pxFields');
+  host.replaceChildren();
+  // With more than one exercise type, the first choice is which one.
+  if (EXERCISE_TYPES.length > 1) {
+    const typeField: Field<Settings> = {
+      id: 'type',
+      label: 'Exercise',
+      kind: 'select',
+      options: EXERCISE_TYPES.map((t) => ({ value: t.id, label: t.label })),
+      get: () => current.type.id,
+      set: (s) => s,
+    };
+    const el = control(typeField);
+    el.querySelector('select')!.onchange = (e) => {
+      const t = exerciseType((e.target as HTMLSelectElement).value)!;
+      current = { type: t, settings: { ...t.defaults } };
+      render();
+    };
+    el.classList.add('px-wide');
+    host.append(el);
+  }
+  for (const f of type.fields) host.append(control(f));
+  refresh();
+}
+
+/** Show the settings in every control (except the one being typed in), the key's chords and any problem. */
+function refresh(editing?: Element) {
+  const { type, settings } = current;
+  const fields = new Map(type.fields.map((f) => [f.id, f]));
+  for (const input of $('pxFields').querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-field]')) {
+    const f = fields.get(input.dataset.field!);
+    if (f && input !== editing) input.value = f.get(settings);
+    if (input.dataset.field === 'type') input.value = type.id;
+  }
+  const problem = type.problem(type.normalize(settings));
+  $('pxProblem').textContent = problem;
+  $<HTMLButtonElement>('pxCreate').disabled = !!problem;
+  renderKeyChords();
+}
+
+function renderKeyChords() {
+  const { type, settings } = current;
+  const section = $('pxKey');
+  const result = type.keyChords?.(type.normalize(settings));
+  section.hidden = !result;
+  if (!result) return;
+  $('pxKeyTitle').textContent = `Chords in ${keyName(result.key)}`;
+  const strip = $('pxChords');
+  strip.replaceChildren();
+  for (const c of result.chords) {
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'chord-card';
+    card.title = `Hear ${c.name} (${c.numeral})`;
+    card.innerHTML = `<span class="chord-numeral">${escapeHtml(c.numeral)}</span><span class="chord-name">${escapeHtml(c.name)}</span>`;
+    card.append(chordDiagram(c));
+    // Strum it low string to high, like the chord sheet.
+    card.onclick = () => [...c.pitches].reverse().filter((p) => p >= 0).forEach((p, i) => setTimeout(() => pluck(p + state.pitch, 0.5), i * 28));
+    strip.append(card);
+  }
+}
+
+/** Write an exercise and open it. Returns false (with a message) if the settings can't make one. */
+export function openExercise(type: ExerciseType, settings: Settings): boolean {
+  try {
+    const ex = makeExercise(type, settings);
+    const score = exerciseScore(ex);
+    prefs.practice = ex.id;
+    persistPrefs();
+    loadScore(score, ex.song.title);
+    return true;
+  } catch (e) {
+    toast(`Couldn't write that exercise: ${(e as Error).message}`, { ms: 5000 });
+    return false;
+  }
+}
+
+/** Open an exercise from its id (a ?practice= link). */
+export function openExerciseId(id: string) {
+  const parsed = parseExerciseId(id);
+  if (parsed) openExercise(parsed.type, parsed.settings);
+}
+
+export function init() {
+  $('practiceClose').onclick = () => setPractice(false);
+  $('practiceModal').onclick = (e) => e.target === $('practiceModal') && setPractice(false);
+  const create = () => {
+    if ($<HTMLButtonElement>('pxCreate').disabled || !openExercise(current.type, current.settings)) return;
+    setPractice(false);
+    draft = null;
+  };
+  $('pxCreate').onclick = create;
+  // Enter in a text or number field creates it too (a <form> would, but forms can be blocked in embeds).
+  $('pxForm').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') {
+      e.preventDefault();
+      (e.target as HTMLInputElement).dispatchEvent(new Event('change'));
+      create();
+    }
+  });
+}

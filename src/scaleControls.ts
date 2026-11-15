@@ -43,6 +43,8 @@ export class ScaleControls {
       track: () => Track | null;
       /** The passage the key is detected from (loop, else current section), or null for the whole song. */
       scope: () => Scope | null;
+      /** The key the song says it's in (a practice exercise knows its key), or null to detect it. */
+      declaredKey: () => Pick<Key, 'tonic' | 'mode'> | null;
       changed: () => void;
     },
   ) {
@@ -100,6 +102,8 @@ export class ScaleControls {
   private keyFor(start: number, end: number, any = false): Key | null {
     const score = this.deps.score();
     if (!score) return null;
+    const declared = this.deps.declaredKey();
+    if (declared) return { ...declared, confidence: 1 };
     const id = `${start}-${end}${any ? '*' : ''}`;
     if (!this.keys.has(id)) {
       const hist = pitchHistogram(score, start, end);
@@ -112,7 +116,7 @@ export class ScaleControls {
 
   /**
    * The key the chord sheet's numerals count from: the root and scale picked here, or else
-   * (scale off or Auto) the key detected from the whole song, since the sheet covers all of it.
+   * (scale off or Auto) the song's own key: declared by an exercise, or detected from the whole song.
    */
   sheetKey(): (Pick<Key, 'tonic' | 'mode'> & { picked: boolean }) | null {
     const s = this.setting;

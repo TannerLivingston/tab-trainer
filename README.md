@@ -22,6 +22,7 @@ Open the URL Vite prints. Drop a file on the window, use **Open file**, or pick 
 - **Sections:** the file's rehearsal marks plus your own (`X` marks a section at the current bar), shown as chips and on the overview. With Loop on, clicking a section loops it.
 - **Playback:** a scrub bar, previous/next bar, and click-to-seek. While paused, clicking a note plays it. Speed runs from 25% to 200% (with presets), with count-in, metronome and master volume.
 - **Chord sheet (`K`):** diagrams of every chord shape in the track, taken from the file or derived from the tab and named automatically, each with its Roman numeral (Em → vi in G major, F → ♭VII). Numerals follow the key picked in the fretboard's scale overlay, or the song's detected key. The current chord is highlighted as it plays; click one to hear it, see it on the fretboard and jump to it.
+- **Practice without a tab (Songs → Practice…):** the app writes an exercise as a song, so looping, the speed trainer, wait mode, the fretboard, the chord sheet and the progress log all work on it. Pick a key to see and hear its chords (I ii iii IV V vi vii°, or the minor-key set) in your choice of voicing: open chords, E- or A-shape barres, triads on the top strings or power chords. Type a progression in Roman numerals (`I–V–vi–IV`, `ii7 V7 Imaj7`, `i ♭VII ♭VI`) or pick a common one (I–IV–V, 12-bar blues, ii–V–I, the Andalusian cadence…), then choose bars per chord, a strum (whole notes to sixteenth-note funk, shuffle or arpeggio) and a tempo. Add a **backing track** (rock, blues shuffle, funk or ballad) for drums and bass plus an empty *Lead (you)* track to improvise on, with the chord names above it. Each exercise remembers its own speed, loops and notes; `?practice=progression` opens one directly.
 - **Looping and practice:** drag-to-loop, section loops and saved loops. `1`/`2`/`4`/`8` loop that many bars from here, `⇧←`/`⇧→` shrink or grow the loop, and `⇧↑`/`⇧↓` step to the previous or next passage. A speed trainer raises the tempo each pass. Pin **bar notes** (`N`), which pop up as reminders during playback.
 - **Practice progress (`P`):** minutes per day and per song, a practice streak, and each passage's best full-pass speed over time, as charts plus a table. A daily-goal ring in the top bar fills as you practise.
 - **Alternate tunings:** pitch-shift playback ±12 semitones, or **re-tab** a track for another tuning (Standard, Drop D, E♭/D Standard, DADGAD, open tunings, 7-string, bass). Re-tabbing keeps every pitch and only changes the frets.
@@ -46,7 +47,7 @@ Press `?` in the app for all keyboard shortcuts.
 
 ```bash
 npm run check      # type-check and unit tests
-npm run test:e2e   # browser tests: dialogs, wait mode with a synthesised mic, axe-core audit
+npm run test:e2e   # browser tests: dialogs, wait mode with a synthesised mic, a practice backing track, axe-core audit
 ```
 
 The browser tests start their own dev server and need Chromium for Playwright once: `npx playwright-core install chromium`.

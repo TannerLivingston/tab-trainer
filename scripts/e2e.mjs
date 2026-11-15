@@ -17,6 +17,8 @@ const checks = [
   ['wait mode, chords', ['tests/e2e/wait-mode.mjs', scratch, 'Greensleeves']],
   ['accessibility (axe-core)', ['scripts/a11y-check.mjs']],
   ['accessibility, chord sheet with numerals (axe-core)', ['scripts/a11y-check.mjs', 'http://127.0.0.1:5180/?file=Drop%20D&fretboard=1&chords=1']],
+  ['practice: write a backing track and play it', ['tests/e2e/practice.mjs']],
+  ['accessibility, practice exercise (axe-core)', ['scripts/a11y-check.mjs', 'http://127.0.0.1:5180/?practice=progression&fretboard=1&chords=1']],
 ];
 
 const run = (args) =>

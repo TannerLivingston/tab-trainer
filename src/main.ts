@@ -6,6 +6,7 @@ import { installA11y } from './a11y';
 import { prefs } from './app/ctx'; // the player, preferences and shared state come first
 import './app/parts'; // fretboard, overview, bar notes, wait mode, mic, practice log
 import * as chordSheet from './app/chordSheet';
+import * as exercise from './app/exercise';
 import * as keyboard from './app/keyboard';
 import * as library from './app/library';
 import * as loops from './app/loops';
@@ -24,7 +25,7 @@ import * as transport from './app/transport';
 import * as view from './app/view';
 import './style.css';
 
-for (const m of [menus, library, song, tracks, loops, practice, view, recording, transport, chordSheet, retabUi, progress, pedals, stand, mic, soundCheck, keyboard]) m.init();
+for (const m of [menus, library, exercise, song, tracks, loops, practice, view, recording, transport, chordSheet, retabUi, progress, pedals, stand, mic, soundCheck, keyboard]) m.init();
 
 // ?file=<name> opens a demo (or, locally, a sample) directly: handy for links and testing.
 const params = new URLSearchParams(location.search);
@@ -33,6 +34,9 @@ if (wanted) {
   const hit = library.library.find((e) => e.name === wanted || e.name.toLowerCase().includes(wanted.toLowerCase()));
   if (hit) library.loadUrl(hit.url, hit.name);
 }
+// ?practice=<exercise id> writes and opens a practice exercise ("progression" alone: the defaults).
+const practiceLink = params.get('practice');
+if (practiceLink !== null && !wanted) exercise.openExerciseId(practiceLink || 'progression');
 if (params.get('fretboard') === '1' && !prefs.fretboard) view.toggleFretboard();
 if (params.get('chords') === '1' && !prefs.chords) chordSheet.toggleChords();
 

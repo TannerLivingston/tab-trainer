@@ -4,7 +4,8 @@ import localSamples from '../localSamples';
 import { PracticeLog } from '../practiceLog';
 import { addRecent, listRecent, loadMeta } from '../storage';
 import { toast } from '../toast';
-import { $, api, app, closePopups, escapeHtml, setLoading, state } from './ctx';
+import { $, api, app, closePopups, escapeHtml, ICONS, type Score, setLoading, state } from './ctx';
+import { setPractice } from './exercise';
 
 type LibraryEntry = { name: string; url: string };
 
@@ -65,10 +66,25 @@ function addSearch(host: HTMLElement) {
   requestAnimationFrame(() => box.focus());
 }
 
+/** The Practice entry: opens the dialog that writes exercises and backing tracks. */
+function practiceItem() {
+  const b = document.createElement('button');
+  b.className = 'menu-item lib-item practice-item';
+  b.innerHTML = `<span class="ext">${ICONS.note}</span><span class="mi-text"><span class="mi-name">Practice…</span><span class="mi-sub">Chords in a key, progressions and backing tracks</span></span>`;
+  b.dataset.search = 'practice exercise chords progression backing track';
+  b.onclick = () => {
+    closePopups();
+    setPractice(true);
+  };
+  return b;
+}
+
 export async function renderLibrary() {
   const host = $('libraryMenu');
   const recent = await listRecent();
   host.replaceChildren();
+  host.insertAdjacentHTML('beforeend', '<div class="menu-label">Practice</div>');
+  host.append(practiceItem());
   if (recent.length) {
     host.insertAdjacentHTML('beforeend', '<div class="menu-label">Recent</div>');
     for (const r of recent) host.append(libraryItem(r.name, () => loadBytes(r.bytes, r.name), relTime(r.openedAt)));
@@ -99,6 +115,8 @@ async function renderEmptyList() {
     host.insertAdjacentHTML('beforeend', '<div class="menu-label">Pick up where you left off</div>');
     for (const r of recent.slice(0, 4)) host.append(libraryItem(r.name, () => loadBytes(r.bytes, r.name), relTime(r.openedAt)));
   }
+  host.insertAdjacentHTML('beforeend', '<div class="menu-label">Practice without a tab</div>');
+  host.append(practiceItem());
   for (const [label, list] of [['Demo songs', demos], [sampleLabel, samples]] as const) {
     if (!list.length) continue;
     host.insertAdjacentHTML('beforeend', `<div class="menu-label">${label}</div>`);
@@ -130,18 +148,24 @@ function whenEngravingIdle(run: () => void) {
 
 export function loadBytes(bytes: Uint8Array, name: string, remember = false) {
   setLoading(`Reading ${name}…`);
-  whenEngravingIdle(() => openBytes(bytes, name, remember));
+  whenEngravingIdle(() => open(bytes, name, remember));
 }
 
-function openBytes(bytes: Uint8Array, name: string, remember: boolean) {
+/** Open a score the app wrote itself (a practice exercise), the same way as a file. */
+export function loadScore(score: Score, name: string) {
+  setLoading(`Writing ${name}…`);
+  whenEngravingIdle(() => open(score, name, false));
+}
+
+function open(data: Uint8Array | Score, name: string, remember: boolean) {
   state.fileName = name;
   setLoading(`Reading ${name}…`);
   api.stop();
   api.settings.notation.elements.set(alphaTab.NotationElement.GuitarTuning, true);
   api.updateSettings();
   try {
-    if (!api.load(bytes)) throw new Error('Unsupported file');
-    if (remember) addRecent(name, bytes);
+    if (!api.load(data)) throw new Error('Unsupported file');
+    if (remember && data instanceof Uint8Array) addRecent(name, data);
   } catch (err) {
     setLoading(null);
     toast(`Could not open ${name}: ${(err as Error).message}`, { ms: 4000 });

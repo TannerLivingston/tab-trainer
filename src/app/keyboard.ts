@@ -1,6 +1,7 @@
 // Keyboard shortcuts (press ? in the app for the list) and foot-pedal keys.
 import { toast } from '../toast';
 import { toggleChords } from './chordSheet';
+import { setPractice } from './exercise';
 import { $, activeTone, api, app, closePopups, hasStudioBank, persistPrefs, POPUPS, prefs, state, stopPlayback, togglePlay } from './ctx';
 import { addNoteHere, clearLoop, loopBarsFromHere, moveLoop, resizeLoop, saveCurrentLoop, setLooping } from './loops';
 import { setAbout, setHelp } from './menus';
@@ -48,6 +49,7 @@ export function init() {
         ['soundModal', () => setSoundCheck(false)],
         ['syncModal', () => closeSync()],
         ['progressModal', () => setProgress(false)],
+        ['practiceModal', () => setPractice(false)],
       ];
       const open = close.find(([id]) => !$(id).hidden);
       if (open) {
@@ -78,8 +80,8 @@ export function init() {
       if (e.key === 'Escape' || e.key === '?') setHelp(false);
       return;
     }
-    // The sound check's buttons take Space and Enter; other shortcuts wait until it's closed.
-    if (!$('soundModal').hidden) return;
+    // The sound check's and Practice dialog's buttons take Space and Enter; other shortcuts wait until they're closed.
+    if (!$('soundModal').hidden || !$('practiceModal').hidden) return;
     if (!$('tunerModal').hidden) {
       if (e.key === 'Escape' || e.key.toLowerCase() === 'u') setTuner(false);
       return;

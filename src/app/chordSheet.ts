@@ -1,6 +1,7 @@
 // Chord sheet (K): every chord shape in the track, highlighted as it plays.
 import { chordDiagram, type ChordList, collectChords } from '../chords';
 import { numeralFor } from '../numerals';
+import { exerciseOf } from '../practice/score';
 import { keyName } from '../scales';
 import { pluck } from '../pluck';
 import { noteName } from '../tuning';
@@ -61,7 +62,12 @@ export function updateNumerals() {
   const key = chordList?.length ? scaleControls.sheetKey() : null;
   const label = $('chordsKey');
   label.textContent = key ? `numerals in ${keyName(key)}` : '';
-  label.title = key ? (key.picked ? 'The key picked in the fretboard\'s scale overlay' : 'Detected from the notes of the whole song; pick a scale root on the fretboard to change it') : '';
+  const why = key?.picked
+    ? "The key picked in the fretboard's scale overlay"
+    : exerciseOf(api.score)
+      ? 'The key this exercise was written in; pick a scale root on the fretboard to change it'
+      : 'Detected from the notes of the whole song; pick a scale root on the fretboard to change it';
+  label.title = key ? why : '';
   for (const card of $('chordsStrip').querySelectorAll<HTMLElement>('.chord-card')) {
     const c = chordList?.find((x) => x.key === card.dataset.key);
     const numeral = key && c?.name ? numeralFor(c.name, key) : '';

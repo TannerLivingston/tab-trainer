@@ -1,0 +1,52 @@
+// Practice exercises: an exercise is a song the app writes. Each exercise type turns a few settings
+// (key, tempo, bars, parts…) into a SongSpec (./song), which becomes alphaTex and then an ordinary
+// alphaTab score (./score), so looping, the speed trainer, wait mode, the fretboard, the chord sheet
+// and the progress log all work on it unchanged.
+//
+// Adding an exercise type: write an `ExerciseType` (fields for the dialog, defaults, normalize,
+// build) in its own file and add it to EXERCISE_TYPES below. The Practice dialog lists every type
+// and draws its fields; nothing else needs to change.
+import { progressionExercise } from './progression';
+import { type SongSpec, writeTex } from './song';
+import type { ExerciseType, Settings } from './types';
+
+export type { ExerciseType, Field, FieldOption, KeyChord, Settings } from './types';
+
+// Each type keeps its own settings shape; the registry only needs the common interface.
+export const EXERCISE_TYPES: ExerciseType[] = [progressionExercise as unknown as ExerciseType];
+
+export const exerciseType = (id: string) => EXERCISE_TYPES.find((t) => t.id === id) ?? null;
+
+export interface Exercise {
+  type: ExerciseType;
+  settings: Settings;
+  /** Stable identity: the type and every setting, in a fixed order. Same settings, same id. */
+  id: string;
+  song: SongSpec;
+  tex: string;
+}
+
+/** The identity of an exercise: "progression:backing=rock&bpc=1&…" (keys sorted). */
+export function exerciseId(type: ExerciseType, settings: Settings): string {
+  const s = type.normalize(settings);
+  const q = new URLSearchParams(Object.keys(s).sort().map((k) => [k, String(s[k])]));
+  return `${type.id}:${q}`;
+}
+
+/** Read an exercise id (or a link's ?practice= value) back into a type and settings. */
+export function parseExerciseId(id: string): { type: ExerciseType; settings: Settings } | null {
+  const at = id.indexOf(':');
+  const type = exerciseType(at > 0 ? id.slice(0, at) : id);
+  if (!type) return null;
+  const raw = Object.fromEntries(new URLSearchParams(at > 0 ? id.slice(at + 1) : ''));
+  return { type, settings: type.normalize(raw) };
+}
+
+/** Write an exercise. Throws (with a readable message) if the settings can't make one. */
+export function makeExercise(type: ExerciseType, raw: Settings): Exercise {
+  const settings = type.normalize(raw);
+  const problem = type.problem(settings);
+  if (problem) throw new Error(problem);
+  const song = type.build(settings);
+  return { type, settings, id: exerciseId(type, settings), song, tex: writeTex(song) };
+}

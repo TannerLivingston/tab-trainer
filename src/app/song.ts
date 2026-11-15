@@ -1,5 +1,6 @@
 // Opening a song: populate the UI, restore its practice state, load sounds; saving practice state.
 import { attach, captureOriginal, loadRecording } from '../playalong';
+import { exerciseOf } from '../practice/score';
 import { unpackTitle } from '../scoreInfo';
 import { loadSong, saveMeta, saveSong, songKey, type SongState } from '../storage';
 import { toast } from '../toast';
@@ -75,16 +76,45 @@ export async function loadSoundBank(t: Tone): Promise<boolean> {
   }
 }
 
+/**
+ * Whether the sheet's layout includes bars `start`–`end` in every shown track. alphaTab engraves in
+ * chunks: the first "finished" can come before later systems are laid out, and selecting a loop
+ * there makes alphaTab look up a beat it hasn't placed yet (and throw).
+ */
+function laidOut(start: number, end: number) {
+  const bounds = api.boundsLookup;
+  if (!bounds?.isFinished) return false;
+  return api.tracks.every((t) =>
+    [t.staves[0].bars[start], t.staves[0].bars[end]].every((bar) => {
+      const beats = bar?.voices[0]?.beats ?? [];
+      return !beats.length || (!!bounds.findBeat(beats[0]) && !!bounds.findBeat(beats[beats.length - 1]));
+    }),
+  );
+}
+
+const restoreRetry = { timer: 0, tries: 0 };
+
 // Note: api.midiLoaded is deliberately not subscribed: in alphaTab 1.8.4 the worker synth's
 // `loadedMidiInfo` getter recurses forever when a late subscriber replays it.
 // playerPositionChanged fires right after MIDI load and carries the same end tick/time.
 function tryRestore() {
   const r = state.pendingRestore;
-  if (!r || !state.rendered || !state.midiReady || !api.tickCache) return;
+  clearTimeout(restoreRetry.timer);
+  // Not while the sheet is (re-)engraving: a loop selection needs the finished layout.
+  if (!r || !state.rendered || engraving.busy || !state.midiReady || !api.tickCache) return;
+  if (r.loop && !laidOut(r.loop.start, r.loop.end) && restoreRetry.tries++ < 30) {
+    restoreRetry.timer = window.setTimeout(tryRestore, 150);
+    return;
+  }
+  restoreRetry.tries = 0;
   state.pendingRestore = null;
   if (r.loop) {
-    setLoopBars(r.loop.start, r.loop.end);
-    setLooping(true, true);
+    try {
+      setLoopBars(r.loop.start, r.loop.end);
+      setLooping(true, true);
+    } catch {
+      // Still not laid out after a few seconds: leave the loop off rather than break the song.
+    }
   }
   if (r.bar && r.bar > 0) {
     seekToBar(r.bar);
@@ -188,14 +218,17 @@ export function init() {
     state.visibleTracks = api.tracks.map((t) => t.index);
     state.focusTrack = state.visibleTracks[0] ?? 0;
 
-    state.songKey = songKey([score.title, score.artist, score.masterBars.length, score.tracks.length]);
-    const saved = loadSong(state.songKey) ?? {};
+    // A practice exercise is known by its settings; a file by its title, artist and size.
+    const exercise = exerciseOf(score);
+    state.songKey = exercise ? songKey(['practice', exercise.id]) : songKey([score.title, score.artist, score.masterBars.length, score.tracks.length]);
+    // An exercise you haven't opened before starts looping the whole thing, showing its main parts.
+    const saved = loadSong(state.songKey) ?? (exercise ? { loop: { start: 0, end: score.masterBars.length - 1 }, visible: exercise.visible } : {});
     state.savedLoops = saved.loops ?? [];
     state.userSections = saved.sections ?? [];
     barNotes.set(saved.notes ?? []);
     expectScale(saved.scale);
-    practiceLog.setSong(state.songKey, score.title || state.fileName);
-    saveMeta(state.fileName, { title: score.title, artist: score.artist, tracks: score.tracks.length, bars: score.masterBars.length, key: state.songKey });
+    practiceLog.setSong(state.songKey, exercise ? `${score.title} (${score.subTitle})` : score.title || state.fileName);
+    if (!exercise) saveMeta(state.fileName, { title: score.title, artist: score.artist, tracks: score.tracks.length, bars: score.masterBars.length, key: state.songKey });
     state.pitch = saved.pitch ?? 0;
     for (const [i, m] of Object.entries(saved.mixer ?? {})) {
       const t = score.tracks[Number(i)];
@@ -206,6 +239,7 @@ export function init() {
     }
     setSpeed(saved.speed ?? 100, true);
     state.pendingRestore = saved;
+    restoreRetry.tries = 0;
     state.retab = saved.retab ?? {};
     state.fingering = saved.fingering ?? {};
     for (const i of new Set([...Object.keys(state.retab), ...Object.keys(state.fingering)])) {
@@ -245,8 +279,12 @@ export function init() {
     if (!prefs.seenTips) $('tips').hidden = false;
     const visible = (saved.visible ?? []).filter((i) => i < score.tracks.length);
     if (visible.length && visible.join() !== state.visibleTracks.join()) {
-      // Defer so alphaTab finishes its own first render request before we replace it.
-      setTimeout(() => setVisibleTracks(visible, visible[0]));
+      // Defer so alphaTab finishes its own first render request before we replace it; the saved
+      // loop and position wait for that second render.
+      setTimeout(() => {
+        state.rendered = false;
+        setVisibleTracks(visible, visible[0]);
+      });
     } else {
       setupFretboard();
     }

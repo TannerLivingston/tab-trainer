@@ -31,6 +31,8 @@ export interface Prefs {
   waitChords: 'full' | 'any';
   /** Audio straight to the speakers, or the backup route through an audio element. */
   audioOutput: 'direct' | 'element';
+  /** The last practice exercise written (its id), so the Practice dialog opens where you left it. */
+  practice: string;
 }
 
 export type PedalAction = 'none' | 'playpause' | 'restart' | 'prev' | 'next' | 'loop' | 'nextchunk' | 'slower' | 'faster';
@@ -94,6 +96,7 @@ const DEFAULT_PREFS: Prefs = {
   waitInput: 'mic',
   waitChords: 'full',
   audioOutput: 'direct',
+  practice: '',
 };
 
 function read<T>(key: string): Partial<T> | null {

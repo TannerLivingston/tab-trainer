@@ -6,6 +6,7 @@ import { MidiInput } from '../midiInput';
 import { BarNotes } from '../notes';
 import { Overview } from '../overview';
 import { PitchListener } from '../pitch';
+import { exerciseOf } from '../practice/score';
 import { PracticeLog } from '../practiceLog';
 import { ScaleControls } from '../scaleControls';
 import { toast } from '../toast';
@@ -33,6 +34,7 @@ export const scaleControls = new ScaleControls(fretboard, {
     const si = sectionAt(Math.max(0, state.currentBar));
     return si >= 0 ? { start: state.sections[si].startBar, end: state.sections[si].endBar, label: state.sections[si].name } : null;
   },
+  declaredKey: () => exerciseOf(api.score)?.key ?? null,
   changed: () => {
     persistSong();
     updateNumerals();

@@ -998,3 +998,26 @@ input[type='range']:focus-visible { outline-offset: 4px; }
 .sc-advice p { margin: 0; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .sc-route { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
 @media (max-width: 560px) { .sc-test { grid-template-columns: 1fr auto; } .sc-answer { grid-column: 1 / -1; } }
+
+/* ---------- Practice dialog ---------- */
+.menu-item .ext svg { width: 12px; height: 12px; display: block; color: var(--accent); stroke: currentColor; fill: none; stroke-width: 2; }
+.practice-card { width: min(720px, 100%); }
+.px-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px 14px; }
+.px-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.px-field.px-wide { grid-column: 1 / -1; }
+.px-field label { font-size: 11.5px; color: var(--muted); font-weight: 600; }
+.px-field .select { max-width: none; width: 100%; height: 32px; }
+.px-input {
+  height: 32px; width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px;
+  padding: 0 10px; font: 500 13px var(--mono);
+}
+.px-input:focus { outline: none; border-color: var(--accent); }
+.px-key { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+.px-key h3 { margin: 0 0 8px; font-size: 13px; }
+.px-chords { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 4px; scrollbar-width: thin; }
+.px-chords .chord-card { color: var(--text); font: inherit; }
+.px-chords .chord-numeral { color: var(--text); font-size: 12px; }
+.px-foot { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-top: 16px; }
+.px-problem { flex: 1; margin: 0; color: var(--red); font-size: 12.5px; min-height: 1.4em; }
+.px-foot .btn { height: 34px; padding: 0 18px; }
+.px-foot .btn:disabled { opacity: .5; cursor: not-allowed; }
