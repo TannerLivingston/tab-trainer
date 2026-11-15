@@ -4,7 +4,7 @@ import { type FretNote } from '../fretboard';
 import { pluck } from '../pluck';
 import type { SongState } from '../storage';
 import { noteName, tuningInfo } from '../tuning';
-import { setupChords } from './chordSheet';
+import { setupChords, updateNumerals } from './chordSheet';
 import { $, api, type Beat, escapeHtml, state, trackColor } from './ctx';
 import { moveWaitMute } from './mic';
 import { fretboard, scaleControls, waitMode } from './parts';
@@ -51,6 +51,7 @@ function refreshScale() {
     scaleControls.load(pendingScale);
     pendingScale = null;
   } else scaleControls.refresh();
+  updateNumerals();
 }
 
 const HT = alphaTab.model.HarmonicType;

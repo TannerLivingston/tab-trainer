@@ -1,9 +1,11 @@
 // Chord sheet (K): every chord shape in the track, highlighted as it plays.
 import { chordDiagram, type ChordList, collectChords } from '../chords';
+import { numeralFor } from '../numerals';
+import { keyName } from '../scales';
 import { pluck } from '../pluck';
 import { noteName } from '../tuning';
 import { $, api, app, escapeHtml, markUserSeek, persistPrefs, prefs, state, trackColor } from './ctx';
-import { fretboard } from './parts';
+import { fretboard, scaleControls } from './parts';
 import { setPanel, toggleFretboard } from './view';
 
 export let chordList: ChordList | null = null;
@@ -19,6 +21,7 @@ export function setupChords() {
   $('chordsTrack').innerHTML = track ? `<i style="background:${trackColor(track.index)}"></i>${escapeHtml(track.name)}` : '';
   if (!track || !chordList?.length) {
     strip.innerHTML = '<div class="empty-note">No chords in this track (needs chord diagrams in the file, or beats with three or more notes).</div>';
+    $('chordsKey').textContent = '';
     return;
   }
   const staff = track.staves[0];
@@ -26,8 +29,7 @@ export function setupChords() {
     const card = document.createElement('button');
     card.className = 'chord-card';
     card.dataset.key = c.key;
-    card.title = `${c.name || 'Unnamed shape'} · used ${c.count}× · first in bar ${c.first.voice.bar.index + 1}${c.fromFile ? '' : ' (from the tab)'}`;
-    card.innerHTML = `<span class="chord-name${c.name ? '' : ' unknown'}">${escapeHtml(c.name || '?')}</span><span class="chord-count">${c.count}×</span>`;
+    card.innerHTML = `<span class="chord-name${c.name ? '' : ' unknown'}">${escapeHtml(c.name || '?')}</span><span class="chord-numeral"></span><span class="chord-count">${c.count}×</span>`;
     card.append(chordDiagram(c));
     card.onclick = () => {
       // Strum low → high, then jump to the first place the chord is used.
@@ -47,6 +49,24 @@ export function setupChords() {
       );
     };
     strip.append(card);
+  }
+  updateNumerals();
+}
+
+/**
+ * Label each chord with its Roman numeral in the key the scale overlay is set to, or the song's
+ * detected key when the overlay is off or on Auto. Call again when that key changes.
+ */
+export function updateNumerals() {
+  const key = chordList?.length ? scaleControls.sheetKey() : null;
+  const label = $('chordsKey');
+  label.textContent = key ? `numerals in ${keyName(key)}` : '';
+  label.title = key ? (key.picked ? 'The key picked in the fretboard\'s scale overlay' : 'Detected from the notes of the whole song; pick a scale root on the fretboard to change it') : '';
+  for (const card of $('chordsStrip').querySelectorAll<HTMLElement>('.chord-card')) {
+    const c = chordList?.find((x) => x.key === card.dataset.key);
+    const numeral = key && c?.name ? numeralFor(c.name, key) : '';
+    card.querySelector('.chord-numeral')!.textContent = numeral;
+    if (c) card.title = `${c.name || 'Unnamed shape'}${numeral ? ` (${numeral})` : ''} · used ${c.count}× · first in bar ${c.first.voice.bar.index + 1}${c.fromFile ? '' : ' (from the tab)'}`;
   }
 }
 

@@ -12,6 +12,7 @@ import { toast } from '../toast';
 import { noteName } from '../tuning';
 import { WaitMode } from '../waitMode';
 import { $, api, isPlaying, prefs, setPlaying, state } from './ctx';
+import { updateNumerals } from './chordSheet';
 import { setLoopBars, setLooping } from './loops';
 import { isTargetNote, renderTuner, renderWaitHearing, renderWaitStatus, showHeard } from './mic';
 import { sectionAt } from './sections';
@@ -32,7 +33,10 @@ export const scaleControls = new ScaleControls(fretboard, {
     const si = sectionAt(Math.max(0, state.currentBar));
     return si >= 0 ? { start: state.sections[si].startBar, end: state.sections[si].endBar, label: state.sections[si].name } : null;
   },
-  changed: () => persistSong(),
+  changed: () => {
+    persistSong();
+    updateNumerals();
+  },
 });
 
 // Arrangement overview. It must exist before anything subscribes to the player: alphaTab replays

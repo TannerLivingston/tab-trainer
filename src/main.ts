@@ -34,5 +34,6 @@ if (wanted) {
   if (hit) library.loadUrl(hit.url, hit.name);
 }
 if (params.get('fretboard') === '1' && !prefs.fretboard) view.toggleFretboard();
+if (params.get('chords') === '1' && !prefs.chords) chordSheet.toggleChords();
 
 installA11y();

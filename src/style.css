@@ -646,6 +646,9 @@ input[type='range']::-moz-range-thumb { width: 12px; height: 12px; border-radius
 .chord-card.current { border-color: var(--accent); background: var(--accent-soft); transform: translateY(-2px); }
 .chord-name { font-weight: 700; font-size: 13px; min-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .chord-name.unknown { color: var(--dim); font-weight: 500; }
+.chord-numeral { font: 600 11px var(--mono); color: var(--muted); min-height: 14px; white-space: nowrap; }
+.chord-card.current .chord-numeral { color: var(--text); }
+.chords-key { color: var(--muted); }
 .chord-count { position: absolute; top: 5px; right: 6px; font: 600 9px var(--mono); color: var(--dim); }
 .chord-card svg.chord-svg { width: 76px; height: auto; display: block; stroke: none; stroke-width: 1; fill: none; }
 .cd-fret { stroke: var(--dim); stroke-width: 1; }

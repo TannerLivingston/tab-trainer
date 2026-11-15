@@ -2,7 +2,7 @@
 import { chromium } from 'playwright-core';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
-const url = process.argv[2] ?? 'http://127.0.0.1:5180/?file=Greensleeves&fretboard=1';
+const url = process.argv[2] ?? 'http://127.0.0.1:5180/?file=Greensleeves&fretboard=1&chords=1';
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 await page.goto(url);

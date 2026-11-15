@@ -110,6 +110,18 @@ export class ScaleControls {
     return this.keys.get(id)!;
   }
 
+  /**
+   * The key the chord sheet's numerals count from: the root and scale picked here, or else
+   * (scale off or Auto) the key detected from the whole song, since the sheet covers all of it.
+   */
+  sheetKey(): (Pick<Key, 'tonic' | 'mode'> & { picked: boolean }) | null {
+    const s = this.setting;
+    if (typeof s.root === 'number') return { tonic: s.root, mode: SCALES[s.type].family, picked: true };
+    const score = this.deps.score();
+    const k = score ? this.keyFor(0, score.masterBars.length - 1, true) : null;
+    return k ? { tonic: k.tonic, mode: k.mode, picked: false } : null;
+  }
+
   /** The detected key for where you are, with where it came from. */
   private currentKey(): (Key & { from: string }) | null {
     const score = this.deps.score();
