@@ -28,6 +28,8 @@ export interface ScaleOverlay {
   name: (pc: number) => string;
   /** Only show this fret range (counted from the nut), e.g. one hand position. */
   window: [number, number] | null;
+  /** Only these spots ("string:fret"), e.g. one CAGED shape; null for every scale note in the window. */
+  spots?: Set<string> | null;
 }
 
 /** A chord's notes, lit up over the scale while it sounds (roadmap #9). */
@@ -51,6 +53,14 @@ export interface NeckLimit {
   mark: number[] | null;
   /** Spelled name for a pitch class, for the marks' labels. */
   name: (pc: number) => string;
+}
+
+/** A spot marked by a drill (find the note, roadmap #7): found, or shown after you skip. */
+export interface DrillMark {
+  string: number;
+  fret: number;
+  label: string;
+  kind: 'found' | 'missed';
 }
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -77,6 +87,8 @@ export class Fretboard {
   private chordLayer: SVGGElement;
   private limit: NeckLimit | null = null;
   private limitLayer: SVGGElement;
+  private marks: DrillMark[] = [];
+  private markLayer: SVGGElement;
   private readonly frets = 24;
   private readonly width = 1200;
   private readonly nutX = 66;
@@ -99,6 +111,7 @@ export class Fretboard {
     this.scaleLayer = el('g', {});
     this.chordLayer = el('g', {});
     this.limitLayer = el('g', {});
+    this.markLayer = el('g', {});
     this.hitLayer = el('g', {});
     host.appendChild(this.svg);
     this.setup(['E', 'B', 'G', 'D', 'A', 'E'], 0);
@@ -138,6 +151,25 @@ export class Fretboard {
     this.drawScale();
     this.drawLimit();
     this.drawChord();
+  }
+
+  /** Mark spots a drill found (or reveals); an empty list clears them. */
+  setMarks(marks: DrillMark[]) {
+    this.marks = marks;
+    this.drawMarks();
+  }
+
+  private drawMarks() {
+    this.markLayer.replaceChildren();
+    for (const m of this.marks) {
+      if (m.string < 0 || m.string >= this.labels.length || m.fret > this.frets) continue;
+      const x = this.noteX(m.fret);
+      const y = this.rowY(m.string);
+      const g = el('g', { class: `fb-${m.kind}` });
+      g.append(el('circle', { cx: x, cy: y, r: 8 }));
+      g.append(this.label(x, y, m.label));
+      this.markLayer.append(g);
+    }
   }
 
   /** Whether a spot is left playable by the current limit. */
@@ -248,10 +280,12 @@ export class Fretboard {
     this.scaleLayer = el('g', { class: 'fb-scale' });
     this.limitLayer = el('g', { class: 'fb-limits' });
     this.chordLayer = el('g', { class: 'fb-chord' });
-    this.svg.append(this.scaleLayer, this.limitLayer, this.chordLayer);
+    this.markLayer = el('g', { class: 'fb-marks' });
+    this.svg.append(this.scaleLayer, this.limitLayer, this.chordLayer, this.markLayer);
     this.drawScale();
     this.drawLimit();
     this.drawChord();
+    this.drawMarks();
 
     this.notesLayer = el('g', {});
     this.svg.append(this.notesLayer);
@@ -312,7 +346,7 @@ export class Fretboard {
       for (let f = Math.max(lo, this.capo); f <= Math.min(hi, this.frets); f++) {
         const pc = (((this.tuning[s] + f) % 12) + 12) % 12;
         const degree = scale.degrees.get(pc);
-        if (!degree) continue;
+        if (!degree || (scale.spots && !scale.spots.has(`${s}:${f}`))) continue;
         const x = this.noteX(f);
         const y = this.rowY(s);
         const root = pc === scale.root;

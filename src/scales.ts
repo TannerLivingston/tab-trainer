@@ -150,3 +150,120 @@ export function scalePositions(choice: ScaleChoice, tuning: number[], minFret = 
   }
   return out;
 }
+
+// ---------------------------------------------------------------------------------------------
+// Scale shapes (roadmap #5): the fingerings guitarists learn a scale in. Pentatonic and blues
+// scales come in five boxes (two notes per string); seven-note scales in the five CAGED shapes
+// (each one a pentatonic box with the scale's two other notes filled in) or seven three-notes-per-
+// string positions. Each shape is an exact set of spots, numbered from the one that starts on the
+// root on the lowest string and going up the neck.
+
+export type ShapeSystem = 'box' | 'caged' | '3nps';
+
+export interface ShapeNote {
+  /** 0 = highest string. */
+  string: number;
+  /** Counted from the nut. */
+  fret: number;
+  midi: number;
+}
+
+export interface ScaleShape {
+  system: ShapeSystem;
+  /** 0-based, in the system's usual order (box 1, E shape, position 1…). */
+  index: number;
+  /** "Box 2", "E shape", "Am shape", "Position 3". */
+  name: string;
+  /** Lowest and highest fret the shape uses. */
+  window: [number, number];
+  /** Every note of the shape, lowest pitch first, each pitch once. */
+  notes: ShapeNote[];
+}
+
+export const SYSTEM_NAMES: Record<ShapeSystem, string> = { box: 'Pentatonic boxes', caged: 'CAGED shapes', '3nps': '3 notes per string' };
+
+/** The shape systems a scale is played in: boxes for pentatonics and blues, CAGED or 3-per-string for the rest. */
+export const shapeSystems = (type: ScaleType): ShapeSystem[] => (SCALES[type].intervals.length <= 6 ? ['box'] : ['caged', '3nps']);
+
+/** How a shape is named in a sentence: "box 2", "the E shape", "position 3". */
+export const shapePhrase = (s: Pick<ScaleShape, 'system' | 'name'>) => (s.system === 'caged' ? `the ${s.name}` : s.name.toLowerCase());
+
+const MAX_FRET = 24;
+const CAGED = ['E', 'D', 'C', 'A', 'G'];
+
+/** Scale pitches from `start` upward, `perString` on each string from the lowest. */
+function walk(pcs: Set<number>, tuning: number[], start: number, perString: number): ShapeNote[] {
+  const out: ShapeNote[] = [];
+  let p = start;
+  for (let s = tuning.length - 1; s >= 0; s--) {
+    for (let i = 0; i < perString; i++) {
+      out.push({ string: s, fret: p - tuning[s], midi: p });
+      do p++;
+      while (!pcs.has(mod12(p)));
+    }
+  }
+  return out;
+}
+
+/** Move a shape an octave up or down to keep it on the neck (above the capo, below fret 24). */
+function onNeck(notes: ShapeNote[], minFret: number): ShapeNote[] {
+  const lo = Math.min(...notes.map((n) => n.fret));
+  const hi = Math.max(...notes.map((n) => n.fret));
+  const shift = lo < minFret ? 12 : hi > MAX_FRET && lo - 12 >= minFret ? -12 : 0;
+  return notes.map((n) => ({ ...n, fret: n.fret + shift, midi: n.midi + shift })).filter((n) => n.fret <= MAX_FRET);
+}
+
+const windowOf = (notes: ShapeNote[]): [number, number] => [Math.min(...notes.map((n) => n.fret)), Math.max(...notes.map((n) => n.fret))];
+
+/**
+ * Every scale note inside `window`, each pitch once. Where a pitch falls on two strings, it stays
+ * where `keep` has it, else on the lower string unless that string already has three notes.
+ */
+function fill(pcs: Set<number>, tuning: number[], window: [number, number], keep: ShapeNote[]): ShapeNote[] {
+  const byMidi = new Map<number, ShapeNote[]>();
+  for (let s = tuning.length - 1; s >= 0; s--)
+    for (let f = window[0]; f <= window[1]; f++) {
+      const midi = tuning[s] + f;
+      if (pcs.has(mod12(midi))) byMidi.set(midi, [...(byMidi.get(midi) ?? []), { string: s, fret: f, midi }]);
+    }
+  const out: ShapeNote[] = [];
+  const perString = new Map<number, number>();
+  for (const midi of [...byMidi.keys()].sort((a, b) => a - b)) {
+    const options = byMidi.get(midi)!;
+    const kept = keep.find((k) => k.midi === midi);
+    const pick = (kept && options.find((o) => o.string === kept.string)) ?? options.find((o) => (perString.get(o.string) ?? 0) < 3) ?? options[0];
+    perString.set(pick.string, (perString.get(pick.string) ?? 0) + 1);
+    out.push(pick);
+  }
+  return out;
+}
+
+/**
+ * The shapes of a scale in one system, numbered from the root on the lowest string and going up
+ * the neck.
+ * @param tuning open-string MIDI notes, highest string first
+ * @param minFret first playable fret (the capo)
+ */
+export function scaleShapes(choice: ScaleChoice, tuning: number[], system: ShapeSystem, minFret = 0): ScaleShape[] {
+  if (!tuning.length || !shapeSystems(choice.type).includes(system)) return [];
+  const low = tuning[tuning.length - 1];
+  let rootFret = minFret;
+  while (mod12(low + rootFret - choice.root)) rootFret++;
+  const family = SCALES[choice.type].family;
+  const pcs = new Set(scaleDegrees(choice).keys());
+  const pent = choice.type === 'blues' || system === 'caged' ? (family === 'major' ? 'majorPent' : 'minorPent') : choice.type;
+  const pentPcs = new Set(scaleDegrees({ root: choice.root, type: pent }).keys());
+  if (system === '3nps') {
+    return SCALES[choice.type].intervals.map((iv, index) => {
+      const notes = onNeck(walk(pcs, tuning, low + rootFret + iv, 3), minFret);
+      return { system, index, name: `Position ${index + 1}`, window: windowOf(notes), notes };
+    });
+  }
+  return SCALES[pent].intervals.map((iv, index) => {
+    const box = onNeck(walk(pentPcs, tuning, low + rootFret + iv, 2), minFret);
+    const window = windowOf(box);
+    const notes = pent === choice.type ? box : fill(pcs, tuning, window, box);
+    const name = system === 'caged' ? `${CAGED[index]}${family === 'minor' ? 'm' : ''} shape` : `Box ${index + 1}`;
+    return { system, index, name, window, notes };
+  });
+}

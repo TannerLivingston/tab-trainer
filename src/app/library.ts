@@ -6,6 +6,7 @@ import { addRecent, listRecent, loadMeta } from '../storage';
 import { toast } from '../toast';
 import { $, api, app, closePopups, escapeHtml, ICONS, type Score, setLoading, state } from './ctx';
 import { setPractice } from './exercise';
+import { openScales } from './fretboardPanel';
 
 type LibraryEntry = { name: string; url: string };
 
@@ -70,8 +71,8 @@ function addSearch(host: HTMLElement) {
 function practiceItem() {
   const b = document.createElement('button');
   b.className = 'menu-item lib-item practice-item';
-  b.innerHTML = `<span class="ext">${ICONS.note}</span><span class="mi-text"><span class="mi-name">Practice…</span><span class="mi-sub">Chords in a key, progressions and backing tracks</span></span>`;
-  b.dataset.search = 'practice exercise chords progression backing track';
+  b.innerHTML = `<span class="ext">${ICONS.note}</span><span class="mi-text"><span class="mi-name">Practice…</span><span class="mi-sub">Chords in a key, progressions, backing tracks and scale workouts</span></span>`;
+  b.dataset.search = 'practice exercise chords progression backing track scale workout';
   b.onclick = () => {
     closePopups();
     setPractice(true);
@@ -107,6 +108,18 @@ function relTime(t: number) {
   return `${Math.round(m / 1440)}d ago`;
 }
 
+/** The fretboard on its own: scales and their shapes, and the find-the-note drill (roadmap #5, #7). */
+function scalesItem() {
+  const b = document.createElement('button');
+  b.className = 'menu-item lib-item scales-item';
+  b.innerHTML = `<span class="ext">${ICONS.guitar}</span><span class="mi-text"><span class="mi-name">Fretboard and scales</span><span class="mi-sub">Pentatonic boxes, CAGED shapes, find the note</span></span>`;
+  b.onclick = () => {
+    closePopups();
+    openScales();
+  };
+  return b;
+}
+
 async function renderEmptyList() {
   const host = $('emptySamples');
   const recent = await listRecent();
@@ -116,7 +129,7 @@ async function renderEmptyList() {
     for (const r of recent.slice(0, 4)) host.append(libraryItem(r.name, () => loadBytes(r.bytes, r.name), relTime(r.openedAt)));
   }
   host.insertAdjacentHTML('beforeend', '<div class="menu-label">Practice without a tab</div>');
-  host.append(practiceItem());
+  host.append(practiceItem(), scalesItem());
   for (const [label, list] of [['Demo songs', demos], [sampleLabel, samples]] as const) {
     if (!list.length) continue;
     host.insertAdjacentHTML('beforeend', `<div class="menu-label">${label}</div>`);

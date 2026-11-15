@@ -8,6 +8,7 @@ import { pluck } from '../pluck';
 import { keyName } from '../scales';
 import { toast } from '../toast';
 import { $, api, closePopups, escapeHtml, persistPrefs, prefs, state } from './ctx';
+import { openScales } from './fretboardPanel';
 import { loadScore } from './library';
 
 let current: { type: ExerciseType; settings: Settings } = { type: EXERCISE_TYPES[0], settings: { ...EXERCISE_TYPES[0].defaults } };
@@ -39,20 +40,7 @@ function control(field: Field<Settings>): HTMLElement {
   if (field.kind === 'select') {
     const sel = document.createElement('select');
     sel.className = 'select';
-    const groups = new Map<string, HTMLElement>();
-    for (const o of field.options ?? []) {
-      let parent: HTMLElement = sel;
-      if (o.group) {
-        if (!groups.has(o.group)) {
-          const g = document.createElement('optgroup');
-          g.label = o.group;
-          sel.append(g);
-          groups.set(o.group, g);
-        }
-        parent = groups.get(o.group)!;
-      }
-      parent.append(new Option(o.label, o.value));
-    }
+    fillOptions(sel, field);
     input = sel;
   } else {
     const box = document.createElement('input');
@@ -80,6 +68,31 @@ function control(field: Field<Settings>): HTMLElement {
   label.textContent = field.label;
   wrap.append(label, input);
   return wrap;
+}
+
+const optionsOf = (field: Field<Settings>) => (typeof field.options === 'function' ? field.options(current.settings) : (field.options ?? []));
+
+/** Put a select's choices in (again, when they depend on other settings and those changed). */
+function fillOptions(sel: HTMLSelectElement, field: Field<Settings>) {
+  const options = optionsOf(field);
+  const id = JSON.stringify(options);
+  if (sel.dataset.options === id) return;
+  sel.dataset.options = id;
+  sel.replaceChildren();
+  const groups = new Map<string, HTMLElement>();
+  for (const o of options) {
+    let parent: HTMLElement = sel;
+    if (o.group) {
+      if (!groups.has(o.group)) {
+        const g = document.createElement('optgroup');
+        g.label = o.group;
+        sel.append(g);
+        groups.set(o.group, g);
+      }
+      parent = groups.get(o.group)!;
+    }
+    parent.append(new Option(o.label, o.value));
+  }
 }
 
 function render() {
@@ -115,8 +128,9 @@ function refresh(editing?: Element) {
   const fields = new Map(type.fields.map((f) => [f.id, f]));
   for (const input of $('pxFields').querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-field]')) {
     const f = fields.get(input.dataset.field!);
+    if (f && input instanceof HTMLSelectElement && typeof f.options === 'function') fillOptions(input, f);
     if (f && input !== editing) input.value = f.get(settings);
-    if (input.dataset.field === 'type') input.value = type.id;
+    if (input.dataset.field === 'type' && input !== editing) input.value = type.id;
   }
   const problem = type.problem(type.normalize(settings));
   $('pxProblem').textContent = problem;
@@ -176,6 +190,10 @@ export function init() {
     draft = null;
   };
   $('pxCreate').onclick = create;
+  $('pxScales').onclick = () => {
+    setPractice(false);
+    openScales();
+  };
   // Enter in a text or number field creates it too (a <form> would, but forms can be blocked in embeds).
   $('pxForm').addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') {

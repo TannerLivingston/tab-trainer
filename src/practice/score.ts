@@ -13,6 +13,8 @@ export interface LoadedExercise {
   /** Type and settings, to reopen the Practice dialog where you left it. */
   typeId: string;
   settings: Exercise['settings'];
+  /** The scale to show on the fretboard at first, if the exercise is about one. */
+  scale?: Exercise['song']['scale'];
 }
 
 // The scores the app wrote, so the rest of the app can tell an exercise from a file.
@@ -24,7 +26,7 @@ export function exerciseScore(ex: Exercise): Score {
   importer.initFromString(ex.tex, new alphaTab.Settings());
   const score = importer.readScore();
   const visible = ex.song.parts.map((p, i) => (p.hidden ? -1 : i)).filter((i) => i >= 0);
-  written.set(score, { id: ex.id, key: ex.song.key, visible, typeId: ex.type.id, settings: ex.settings });
+  written.set(score, { id: ex.id, key: ex.song.key, visible, typeId: ex.type.id, settings: ex.settings, scale: ex.song.scale });
   return score;
 }
 

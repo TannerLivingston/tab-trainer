@@ -39,6 +39,8 @@ export interface Prefs {
   chordTones: { practice: boolean; songs: boolean };
   /** Limits that help: grey out part of the neck. */
   neckLimit: NeckLimitPref;
+  /** The scale on the fretboard when no song is open (roadmap #5). */
+  freeScale: ScaleSetting;
 }
 
 export interface NeckLimitPref {
@@ -114,6 +116,7 @@ const DEFAULT_PREFS: Prefs = {
   waitFor: 'notes',
   chordTones: { practice: true, songs: false },
   neckLimit: { mode: 'none', string: 0, notes: [] },
+  freeScale: { root: null, type: 'minorPent', pos: -1 },
 };
 
 function read<T>(key: string): Partial<T> | null {

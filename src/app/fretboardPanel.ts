@@ -5,11 +5,14 @@ import { pluck } from '../pluck';
 import type { SongState } from '../storage';
 import { noteName, tuningInfo } from '../tuning';
 import { setupChords, updateNumerals } from './chordSheet';
-import { $, api, type Beat, escapeHtml, state, trackColor } from './ctx';
+import { $, api, app, type Beat, escapeHtml, prefs, state, trackColor } from './ctx';
 import { limitClick, refreshAids } from './fretboardAids';
 import { moveWaitMute, refreshTargets } from './mic';
 import { fretboard, scaleControls, waitMode } from './parts';
 import { updateRetabUi } from './retabUi';
+import { drillClick, drillNeckChanged } from './drill';
+import { STANDARD_TUNING } from '../scaleControls';
+import { toggleFretboard } from './view';
 
 export function setupFretboard() {
   const score = api.score;
@@ -39,10 +42,43 @@ export function setupFretboard() {
     const midi = staff.tuning[s] + fret + state.pitch;
     pluck(midi);
     limitClick(staff.tuning[s] + fret);
+    drillClick(s, fret);
     return noteName(midi);
   };
   fretboard.show([]);
   refreshAids();
+  drillNeckChanged();
+}
+
+/**
+ * The fretboard on its own (roadmap #5): with no song open it's a standard-tuned neck where you
+ * pick a key and scale, step through its shapes and click notes to hear them.
+ */
+export function setupFreeFretboard() {
+  if (api.score) return;
+  $('fbTrack').textContent = 'Standard tuning';
+  fretboard.setup(STANDARD_TUNING.map(noteName), 0, STANDARD_TUNING);
+  fretboard.onNoteClick = (s, fret) => {
+    const midi = STANDARD_TUNING[s] + fret;
+    pluck(midi);
+    limitClick(midi);
+    drillClick(s, fret);
+    return noteName(midi);
+  };
+  fretboard.show([]);
+  scaleControls.load(prefs.freeScale);
+  refreshAids();
+}
+
+/** Show the fretboard with a scale on it, ready to step through its shapes (from the empty screen or the Practice dialog). */
+export function openScales() {
+  if (!app.classList.contains('show-fretboard')) toggleFretboard();
+  if (scaleControls.setting.root === null || (scaleControls.setting.root === 'auto' && !api.score)) {
+    // A first scale to look at: A minor pentatonic, box 1.
+    scaleControls.choose({ root: 9, type: 'minorPent', pos: 0, system: 'box' });
+  }
+  $('fretboardPanel').scrollIntoView({ block: 'nearest' });
+  $<HTMLSelectElement>('scaleRoot').focus();
 }
 
 /** A newly opened song's saved scale, applied once its fretboard is set up. */

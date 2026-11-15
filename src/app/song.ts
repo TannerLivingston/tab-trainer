@@ -222,7 +222,10 @@ export function init() {
     const exercise = exerciseOf(score);
     state.songKey = exercise ? songKey(['practice', exercise.id]) : songKey([score.title, score.artist, score.masterBars.length, score.tracks.length]);
     // An exercise you haven't opened before starts looping the whole thing, showing its main parts.
-    const saved = loadSong(state.songKey) ?? (exercise ? { loop: { start: 0, end: score.masterBars.length - 1 }, visible: exercise.visible } : {});
+    // A scale workout shows its scale and shape on the fretboard.
+    const saved =
+      loadSong(state.songKey) ??
+      (exercise ? { loop: { start: 0, end: score.masterBars.length - 1 }, visible: exercise.visible, scale: exercise.scale && { ...exercise.scale } } : {});
     state.savedLoops = saved.loops ?? [];
     state.userSections = saved.sections ?? [];
     barNotes.set(saved.notes ?? []);

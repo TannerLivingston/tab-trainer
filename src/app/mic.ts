@@ -7,6 +7,7 @@ import { noteName, tuningInfo } from '../tuning';
 import { makeTargets, type TargetMode, type TargetResult, type TargetTally } from '../targetGame';
 import { type WaitStatus } from '../waitMode';
 import { $, api, app, type Beat, closePopups, escapeHtml, prefs, state } from './ctx';
+import { drillOn, setDrill } from './drill';
 import { chordSpans, spellPc } from './fretboardAids';
 import { fretNotes } from './fretboardPanel';
 import { fretboard, listener, midiIn, practiceLog, targetGame, waitMode } from './parts';
@@ -44,8 +45,8 @@ function micErrorMessage(err: unknown) {
 /** Wait mode is on: waiting for each note, or playing the target-note game. */
 export const waitOn = () => waitMode.active || targetGame.active;
 
-function releaseMic() {
-  if (!waitOn() && $('tunerModal').hidden) listener.stop();
+export function releaseMic() {
+  if (!waitOn() && !drillOn() && $('tunerModal').hidden) listener.stop();
 }
 
 function muteForWait(on: boolean) {
@@ -69,7 +70,7 @@ export function moveWaitMute() {
 }
 
 /** Start whichever input wait mode listens to. Returns a description, or null if it can't listen. */
-async function startWaitInput(): Promise<string | null> {
+export async function startWaitInput(): Promise<string | null> {
   if (prefs.waitInput === 'midi') {
     if (!MidiInput.supported) {
       toast("This browser can't use MIDI instruments (Chrome, Edge and Firefox can). Listening with the microphone instead.", { ms: 6000 });
@@ -107,6 +108,7 @@ export async function setWait(on: boolean) {
     toast('No chords to aim for here: the target-note game needs chord names in the song, or strummed chords in the tab.', { ms: 5000 });
     return;
   }
+  if (on && drillOn()) await setDrill(false);
   const how = on ? await startWaitInput() : null;
   if (on && !how) return;
   if (on && mode) {

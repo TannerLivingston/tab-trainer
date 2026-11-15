@@ -13,8 +13,9 @@ import { toast } from '../toast';
 import { noteName } from '../tuning';
 import { TargetGame } from '../targetGame';
 import { WaitMode } from '../waitMode';
-import { $, api, isPlaying, prefs, setPlaying, state } from './ctx';
+import { $, api, isPlaying, persistPrefs, prefs, setPlaying, state } from './ctx';
 import { updateNumerals } from './chordSheet';
+import { drillMidi, drillPitch } from './drill';
 import { applyLimit } from './fretboardAids';
 import { setLoopBars, setLooping } from './loops';
 import { isTargetNote, onTargetResult, renderTargetStatus, renderTuner, renderWaitHearing, renderWaitStatus, showHeard, waitOn } from './mic';
@@ -38,6 +39,11 @@ export const scaleControls = new ScaleControls(fretboard, {
   },
   declaredKey: () => exerciseOf(api.score)?.key ?? null,
   changed: () => {
+    // With no song open, the scale is remembered as a preference.
+    if (!api.score) {
+      prefs.freeScale = { ...scaleControls.setting };
+      persistPrefs();
+    }
     persistSong();
     updateNumerals();
     applyLimit();
@@ -90,12 +96,14 @@ export const targetGame = new TargetGame({
 });
 
 export const midiIn = new MidiInput((midi) => {
+  drillMidi(midi);
   waitMode.onMidiNote(midi);
   targetGame.onMidiNote(midi, state.pitch);
   if (waitOn()) showHeard(noteName(midi), 1, isTargetNote(midi));
 });
 
 export const listener = new PitchListener((r) => {
+  drillPitch(r);
   waitMode.onPitch(r);
   targetGame.onPitch(r, state.pitch);
   if (waitOn()) renderWaitHearing(r);

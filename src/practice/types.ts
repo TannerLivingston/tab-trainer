@@ -18,7 +18,8 @@ export interface Field<S extends Settings> {
   id: string;
   label: string;
   kind: 'select' | 'text' | 'number';
-  options?: FieldOption[];
+  /** A select's choices; a function when they depend on the other settings (a scale's shapes). */
+  options?: FieldOption[] | ((s: S) => FieldOption[]);
   min?: number;
   max?: number;
   placeholder?: string;

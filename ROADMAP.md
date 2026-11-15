@@ -27,9 +27,17 @@ The only new thing on screen is a **Practice** entry in the Songs list that open
 
 ## 2. Scales without a tab
 
-5. **Fretboard on its own.** Open the fretboard panel with no song loaded, then pick a key and scale. Step through the five pentatonic boxes and the CAGED or three-notes-per-string positions. `scalePositions` already finds the hand windows for this.
-6. **Scale workouts.** The app writes a scale exercise as tab: up and down, in groups of 3 or 4, in thirds, or moving from one position to the next. The speed trainer raises the tempo each pass, and wait mode checks that each note was really played.
-7. **Find the note.** The app asks for something like "every G", "every ♭3 in position 2" or "the 5th from this root", and listens on the mic. This builds the fretboard knowledge that improvising depends on.
+5. **Fretboard on its own.** ✅ Done: with no song open the fretboard is a standard-tuned neck (empty screen → *Fretboard and scales*, or the Practice dialog's "explore scales on the fretboard"). Pick a key and scale, step through its shapes with ‹ ›, click notes to hear them. The scale is remembered in `prefs.freeScale`. The shape menu is the same with a song open: *Whole neck*, then the scale's shapes grouped by system.
+    - **`src/scales.ts`** (pure, tested in `tests/scales.test.ts`): `scaleShapes(choice, tuning, system, minFret?)` → `ScaleShape[]` (`{ system, index, name, window, notes: { string, fret, midi }[] }`, lowest pitch first, each pitch once), numbered from the root on the lowest string up the neck. Systems (`shapeSystems(type)`): `'box'` for pentatonics and blues (two notes a string; blues adds the ♭5 inside the box), `'caged'` and `'3nps'` for seven-note scales (a CAGED shape is the parent pentatonic box filled out with the scale's other notes; named "E shape" / "Em shape"…). `shapePhrase(shape)` → "box 2", "the E shape". `scalePositions` (the old 5-fret windows) is no longer used by the app.
+    - **`src/scaleControls.ts`**: `ScaleSetting` gained `system`; `fitSetting(s)` keeps a shape valid when the scale changes (box n ↔ CAGED shape n). `choose(setting)`, `step(±1)` and `current()` → `{ choice, shape }` (what's on the neck now). With no score it uses `STANDARD_TUNING` and hides *Auto*. The fretboard's `ScaleOverlay.spots` draws exactly a shape's notes.
+    - App: `setupFreeFretboard()` and `openScales()` in `src/app/fretboardPanel.ts`; limits work on the bare neck too.
+6. **Scale workouts.** ✅ Done: Practice → Exercise: *Scale workout*. Key, scale, position (any shape, or the whole neck one shape after another), pattern (up and down, groups of 3 as triplets, groups of 4, thirds, or *through the positions*: up one shape, down the next; on the whole neck a ladder through all of them) and tempo. Each note keeps its shape's fingering, and the workout opens with that scale and shape on the fretboard. The speed trainer and wait mode work on it unchanged.
+    - **`src/practice/scaleWorkout.ts`** (pure, tested in `tests/practice.test.ts`): `scaleWorkout` (type id `scales`), `patternNotes(notes, pattern)`, `workoutNotes(settings)` → `{ note, shape }[]`, `fitPosition(position, scale)`; positions are `"<system>:<n>"` (n from 1) or `"<system>:all"`. Eighth notes (triplets for groups of 3), rests fill the last bar. Licks by scale degree (#13) can reuse `scaleShapes` for the fingering.
+    - Framework: a select field's `options` can be a function of the settings (the dialog rebuilds it when they change), and `SongSpec.scale` (→ `exerciseOf(score).scale`) sets the fretboard's scale on first open. The Exercise picker in the dialog now works (with one type it had never been exercised).
+7. **Find the note.** ✅ Done: *Find the note* on the fretboard head asks for "every G", "every ♭3 in box 2" or "the 5th of A" (degrees only when a scale is on; notes come from the scale on show; "in box 2" when a shape is picked, else frets 0–12). It listens on the mic or MIDI (`prefs.waitInput`, like wait mode), and clicking the neck answers too. Found pitches are marked wherever they fall in play; the scale, chord tones and limits are hidden while it runs; *Skip* rings the answers.
+    - **`src/noteDrill.ts`** (pure, tested in `tests/noteDrill.test.ts`): `makeQuestion(neck, rng, previous)`, `question(neck, kind, pc, root?)` → `Question` (`text`, `pc`, `targets` (MIDI pitches), `need: 'all' | 'one'`, `spots`), `spotsOf`, `degreeWord`. `NoteDrill`: `start`, `next`, `skip`, `stop`, `hear(midi)` → `'found' | 'solved' | 'again' | 'wrong' | 'ignored'`, `onPitch(reading)` (a clear note counts once, after two frames: `CLEAR` and `STABLE_FRAMES` from `targetGame.ts`), `onMidiNote`, `tally` (`asked`, `solved`, `skipped`, `found`, `wrong`). Accuracy is `accuracy({ hits: found, misses: wrong })`.
+    - App: `src/app/drill.ts` (`setDrill`, `drillClick`, `drillPitch`, `drillMidi`). Each question is logged with `practiceLog.recordDrill(solved, found, wrong)`, not per song; `PracticeLog.drills()` → date → `{ asked, solved, found, wrong }`, shown in Progress. The daily routine (#15) can read it. `fretboard.setMarks(DrillMark[])` draws found / missed spots.
+    - e2e: `tests/e2e/note-drill.mjs` replaces `getUserMedia` with an oscillator that plays whatever the drill asks for (`#fbDrill[data-targets]`).
 
 ## 3. Improv
 
@@ -62,7 +70,7 @@ The only new thing on screen is a **Practice** entry in the Songs list that open
 1. **#1, numerals on the chord sheet.** Small, and works on existing tabs.
 2. **The exercise-as-song foundation, with #3 and #8.** Progressions and backing tracks together.
 3. **#9, chord tones that follow the music.** ✅ The biggest step toward improvising; #10 and #11 came with it.
-4. **#6, scale workouts, then #14, review your solo.**
+4. **#6, scale workouts** ✅ (with #5 and #7), **then #14, review your solo.**
 
 ## Limitations
 

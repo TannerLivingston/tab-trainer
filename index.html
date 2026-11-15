@@ -282,10 +282,13 @@
           <span class="fb-title">Fretboard</span>
           <span class="fb-track" id="fbTrack"></span>
           <button class="link-btn fb-tuner" id="fbTunerBtn" title="Tune up with the microphone (U)">Tuner</button>
+          <button class="chip-toggle" id="drillBtn" aria-pressed="false" title="Find the note: the app asks for a note (every G, every ♭3 in a box, the 5th of A) and listens for you to play it">Find the note</button>
           <span class="fb-scale-ctl">
             <select class="select mini" id="scaleRoot" aria-label="Scale root" title="Show a scale on the neck; Auto follows the key of the passage you're in"></select>
             <select class="select mini" id="scaleType" aria-label="Scale" hidden></select>
-            <select class="select mini" id="scalePos" aria-label="Hand position" title="Show one hand position, or the whole neck" hidden></select>
+            <select class="select mini" id="scalePos" aria-label="Scale shape" title="Show one shape (a pentatonic box, a CAGED shape or a 3-notes-per-string position), or the whole neck" hidden></select>
+            <button class="fb-step" id="scalePrev" aria-label="Previous shape" title="Previous shape" hidden>‹</button>
+            <button class="fb-step" id="scaleNext" aria-label="Next shape" title="Next shape" hidden>›</button>
             <span class="fb-scale-info" id="scaleInfo" hidden></span>
             <button class="chip-toggle" id="chordTonesBtn" aria-pressed="false" hidden title="Chord tones: light up the notes of the chord that's playing (R, 3, 5, 7) over the scale, with the next chord's notes in dashed rings">Chord tones</button>
             <span class="fb-ct-now" id="chordNow" hidden></span>
@@ -296,6 +299,12 @@
             <i class="lg note"></i>now <i class="lg next"></i>next <span class="lg-ct"><i class="lg ct"></i>chord tone <i class="lg ctn"></i>next chord</span> <i class="lg harm"></i>harmonic <i class="lg dead"></i>muted
             <span class="fb-tip">· click any fret to hear it</span>
           </span>
+        </div>
+        <div class="fb-drill" id="fbDrill" hidden>
+          <span class="fd-ask" id="drillAsk" role="status"></span>
+          <span class="wp-heard fd-heard" title="What the microphone hears"><span class="wp-level"></span>hearing <i>–</i></span>
+          <span class="fd-stats" id="drillStats"></span>
+          <button class="link-btn" id="drillSkip" title="Show where they are and ask another">Skip</button>
         </div>
         <div class="fretboard" id="fretboard"></div>
       </section>
@@ -466,7 +475,7 @@
     <div class="modal" id="practiceModal" hidden>
       <div class="modal-card wide practice-card">
         <div class="modal-head"><h2>Practice</h2><button class="icon-btn" id="practiceClose" title="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg></button></div>
-        <p class="sc-intro">The app writes the exercise as a song, so looping, the speed trainer, wait mode, the fretboard and the chord sheet all work on it.</p>
+        <p class="sc-intro">The app writes the exercise as a song, so looping, the speed trainer, wait mode, the fretboard and the chord sheet all work on it. Or <button class="link-btn inline" id="pxScales">explore scales on the fretboard</button>.</p>
         <div class="px-form" id="pxForm">
           <div class="px-fields" id="pxFields"></div>
           <section class="px-key" id="pxKey" aria-labelledby="pxKeyTitle">

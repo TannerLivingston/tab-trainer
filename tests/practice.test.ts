@@ -5,6 +5,8 @@ import { fromNumeral, numeralFor, parseChord, splitProgression, toNumeral, type 
 import { EXERCISE_TYPES, exerciseId, makeExercise, parseExerciseId } from '../src/practice';
 import { diatonicChords, PRESETS, progressionExercise, type ProgressionSettings } from '../src/practice/progression';
 import { exerciseOf, exerciseScore } from '../src/practice/score';
+import { fitPosition, type Pattern, PATTERNS, patternNotes, scaleWorkout, type ScaleWorkoutSettings, workoutNotes } from '../src/practice/scaleWorkout';
+import { scaleDegrees, scaleShapes, type ShapeSystem } from '../src/scales';
 import { gridBeats, keySignature, playedTicks, QUARTER, splitTicks, writeTex } from '../src/practice/song';
 import { BACKINGS, STRUMS } from '../src/practice/styles';
 import { VOICINGS, voiceChord, voicingPitches, type VoicingStyle } from '../src/practice/voicings';
@@ -191,5 +193,99 @@ describe('exercise identity', () => {
 
   it('writes deterministic alphaTex', () => {
     expect(writeTex(make({}).song)).toBe(make({}).tex);
+  });
+});
+
+describe('scale workout', () => {
+  const STD = [64, 59, 55, 50, 45, 40];
+  const workout = scaleWorkout as unknown as (typeof EXERCISE_TYPES)[number];
+  const makeW = (s: Partial<ScaleWorkoutSettings>) => makeExercise(workout, { ...scaleWorkout.defaults, ...s });
+  /** The workout's notes as [string index (0 = highest), fret], in playing order. */
+  const played = (score: Score) =>
+    score.tracks[0].staves[0].bars.flatMap((bar) => bar.voices[0].beats.flatMap((b) => b.notes.map((n) => [6 - n.string, n.fret] as const)));
+
+  const cases: [string, Partial<ScaleWorkoutSettings>][] = [];
+  for (const pattern of PATTERNS.map((p) => p.id))
+    for (const [scale, position] of [
+      ['minorPent', 'box:1'],
+      ['blues', 'box:3'],
+      ['major', 'caged:2'],
+      ['dorian', '3nps:4'],
+      ['harmonicMinor', '3nps:7'],
+      ['majorPent', 'box:all'],
+      ['mixolydian', 'caged:all'],
+    ] as const)
+      cases.push([`${scale} ${position} ${pattern}`, { scale, position, pattern, root: (scale.length * 5) % 12 }]);
+
+  it.each(cases)('%s: full bars, notes in the scale, frets inside the position', (_name, s) => {
+    const ex = makeW(s);
+    const score = exerciseScore(ex);
+    expect(badBars(score)).toEqual([]);
+    const set = ex.settings as ScaleWorkoutSettings;
+    const degrees = scaleDegrees({ root: set.root, type: set.scale });
+    const [system, which] = set.position.split(':') as [ShapeSystem, string];
+    const shapes = scaleShapes({ root: set.root, type: set.scale }, STD, system);
+    const i = Number(which) - 1;
+    // Through the positions from one shape goes into the next; otherwise it stays in its shape.
+    const allowed = which === 'all' ? shapes : set.pattern === 'shift' ? [shapes[i], shapes[(i + 1) % shapes.length]] : [shapes[i]];
+    const spots = new Set(allowed.flatMap((sh) => sh.notes.map((n) => `${n.string}:${n.fret}`)));
+    const notes = played(score);
+    expect(notes.length).toBeGreaterThan(8);
+    for (const [string, fret] of notes) {
+      expect(degrees.has((STD[string] + fret) % 12)).toBe(true);
+      expect(spots.has(`${string}:${fret}`)).toBe(true);
+    }
+    // In one shape, it ends back down where it started, ready to go round again.
+    if (which !== 'all' && set.pattern !== 'shift') expect(notes[notes.length - 1]).toEqual(notes[0]);
+  });
+
+  it('plays a whole shape up and down: every note once each way', () => {
+    const box = scaleShapes({ root: 9, type: 'minorPent' }, STD, 'box')[0];
+    const run = patternNotes(box.notes, 'updown').map((n) => n.midi);
+    const up = box.notes.map((n) => n.midi).sort((a, b) => a - b);
+    expect(run).toEqual([...up, ...up.slice(0, -1).reverse()]);
+  });
+
+  it('groups of 3 and 4 climb a step at a time; thirds skip a note', () => {
+    const notes = scaleShapes({ root: 9, type: 'minorPent' }, STD, 'box')[0].notes;
+    const m = (p: Exclude<Pattern, 'shift'>) => patternNotes(notes, p).map((n) => n.midi);
+    expect(m('threes').slice(0, 6)).toEqual([45, 48, 50, 48, 50, 52]);
+    expect(m('fours').slice(0, 8)).toEqual([45, 48, 50, 52, 48, 50, 52, 55]);
+    expect(m('thirds').slice(0, 4)).toEqual([45, 50, 48, 52]);
+  });
+
+  it('writes groups of 3 as triplets, a group to a beat', () => {
+    const ex = makeW({ pattern: 'threes' });
+    expect(ex.song.parts[0].bars[0].slice(0, 12).every((b) => b.tuplet === 3)).toBe(true);
+    expect(ex.song.parts[0].bars.slice(0, -1).every((bar) => bar.length === 12)).toBe(true);
+  });
+
+  it('moves through the positions: up one shape, down the next', () => {
+    const shapes = scaleShapes({ root: 9, type: 'minorPent' }, STD, 'box');
+    const seq = workoutNotes({ ...scaleWorkout.defaults, position: 'box:2', pattern: 'shift' });
+    expect(seq[0].shape.index).toBe(1);
+    expect(seq.filter((n) => n.shape.index === 1)).toHaveLength(shapes[1].notes.length);
+    expect(seq.filter((n) => n.shape.index === 2)).toHaveLength(shapes[2].notes.length);
+    const whole = workoutNotes({ ...scaleWorkout.defaults, position: 'box:all', pattern: 'shift' });
+    expect([...new Set(whole.map((n) => n.shape.index))]).toEqual([0, 1, 2, 3, 4]);
+  });
+
+  it('keeps settings valid: a box becomes a CAGED shape for a seven-note scale', () => {
+    expect(fitPosition('box:3', 'major')).toBe('caged:3');
+    expect(fitPosition('3nps:7', 'minorPent')).toBe('box:5');
+    expect(fitPosition('caged:all', 'blues')).toBe('box:all');
+    expect(fitPosition('nonsense', 'dorian')).toBe('caged:1');
+    const parsed = parseExerciseId('scales:scale=major&position=box%3A9&pattern=zigzag&tempo=999');
+    expect(parsed?.settings).toEqual({ root: 9, scale: 'major', position: 'caged:5', pattern: 'updown', tempo: 220 });
+  });
+
+  it('names the exercise and shows its scale and shape on the fretboard', () => {
+    const ex = makeW({ root: 7, scale: 'major', position: 'caged:1', pattern: 'thirds' });
+    expect(ex.song.title).toBe('G major, in thirds');
+    expect(ex.song.subtitle).toBe('Scale workout · E shape, frets 2–5');
+    expect(ex.song.key).toEqual({ tonic: 7, mode: 'major' });
+    expect(ex.song.scale).toEqual({ root: 7, type: 'major', system: 'caged', pos: 0 });
+    expect(exerciseOf(exerciseScore(ex))?.scale).toEqual(ex.song.scale);
+    expect(EXERCISE_TYPES.map((t) => t.id)).toContain('scales');
   });
 });

@@ -35,8 +35,10 @@ export function chordSpans(): ChordSpan[] {
   return spans;
 }
 
+/** The neck has strings to show limits on: a fretted track, or the standard neck with no song open. */
 const fretted = () => {
-  const t = api.score?.tracks[state.fbTrack];
+  if (!api.score) return true;
+  const t = api.score.tracks[state.fbTrack];
   return !!t && !!tuningInfo(t);
 };
 

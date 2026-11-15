@@ -2,6 +2,7 @@
 // (the same text format the demo songs use) so alphaTab can read it like any other file.
 // Pure data in, text out: no alphaTab, no DOM, so exercise types are easy to unit-test.
 import type { KeyRef } from '../numerals';
+import type { ScaleType, ShapeSystem } from '../scales';
 
 /** alphaTab ticks per quarter note. */
 export const QUARTER = 960;
@@ -52,6 +53,8 @@ export interface SongSpec {
   timeSignature: [number, number];
   /** The key the exercise is written in: sets the key signature and the chord sheet's numerals. */
   key: KeyRef;
+  /** The scale (and shape, or -1 for the whole neck) to show on the fretboard when it first opens. */
+  scale?: { root: number; type: ScaleType; system: ShapeSystem; pos: number };
   parts: PartSpec[];
 }
 

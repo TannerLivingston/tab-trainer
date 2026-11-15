@@ -251,6 +251,8 @@ kbd {
 }
 .no-score .speed .val { visibility: hidden; }
 .empty-samples .menu-item { background: var(--panel-2); border: 1px solid var(--line); }
+/* The file badges sit on a tinted card here: a little darker (or lighter) than the accent, for 4.5:1. */
+.empty-samples .menu-item .ext { color: color-mix(in srgb, var(--accent) 80%, var(--text)); }
 
 .drop-overlay {
   position: absolute; inset: 12px; border: 2px dashed var(--accent); border-radius: 16px; display: none;
@@ -1021,6 +1023,28 @@ input[type='range']:focus-visible { outline-offset: 4px; }
 .fb-ct-now span { color: var(--muted); font-weight: 500; }
 .fb-notes { width: 7.5em; cursor: text; }
 .segmented.nowrap button { white-space: nowrap; }
+.fb-step { width: 22px; height: 24px; padding: 0; border-radius: 6px; border: 1px solid var(--line-2); background: transparent; color: var(--muted); font: 700 14px/1 Inter, sans-serif; cursor: pointer; }
+.fb-step:hover { color: var(--text); }
+.fb-step:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.fb-step[hidden] { display: none; }
+.link-btn.inline { font-size: inherit; }
+/* Find the note (roadmap #7): the answers stay hidden until you play them */
+.fb-drill { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0 0 6px; padding: 6px 10px; border: 1px solid var(--line-2); border-radius: 8px; font-size: 13px; }
+.fb-drill[hidden] { display: none; }
+.fd-ask b { color: var(--accent); }
+.fd-ask .fd-done { color: var(--green); font-weight: 600; }
+.fd-ask .fd-wrong { color: var(--red); font-weight: 600; }
+.fd-heard { margin-left: 0; }
+.fd-stats { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.fd-stats b { color: var(--text); }
+.fb-drill #drillSkip { margin-left: auto; }
+.drilling .fb-scale .fb-sc, .drilling .fb-chord, .drilling .fb-limits { display: none; }
+.fb-found, .fb-missed { pointer-events: none; }
+.fb-found circle { fill: #1d6b3f; stroke: #5ccf8a; stroke-width: 1.6; }
+.fb-found text { fill: #e4fbe9; font: 700 8px Inter, sans-serif; }
+.fb-missed circle { fill: none; stroke: #f2d13a; stroke-width: 1.6; stroke-dasharray: 3 2.5; }
+.fb-missed text { fill: #f2d13a; font: 700 8px Inter, sans-serif; }
+.fb-found text.fb-small, .fb-missed text.fb-small { font-size: 6.5px; letter-spacing: -.3px; }
 
 /* ---------- sound check ---------- */
 .sc-intro { color: var(--muted); margin: 0 0 10px; }

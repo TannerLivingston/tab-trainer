@@ -62,9 +62,9 @@ export function makeTargets(spans: ChordSpan[], mode: TargetMode): Target[] {
 export const accuracy = (t: Pick<TargetTally, 'hits' | 'misses'>) => (t.hits + t.misses ? t.hits / (t.hits + t.misses) : 0);
 
 /** Mic frames (25 ms each) a note must hold before it counts, so a passing glitch doesn't score. */
-const STABLE_FRAMES = 2;
+export const STABLE_FRAMES = 2;
 /** Clarity (YIN confidence) above which a mic reading is a clear single note. */
-const CLEAR = 0.85;
+export const CLEAR = 0.85;
 
 const mod12 = (n: number) => ((n % 12) + 12) % 12;
 
