@@ -18,6 +18,11 @@ const targetKey = (song: string) => `woodshed.targets.${song}`;
 /** date → find-the-note questions asked and answered, notes found and wrong notes (all songs, or none). */
 export type DrillLog = Record<string, { asked: number; solved: number; found: number; wrong: number }>;
 const DRILL_KEY = 'woodshed.drills';
+/** chord pair ("C ↔ G") → date → one-minute rounds played, the most changes in one, and changes in all of them. */
+export type ChangesLog = Record<string, Record<string, { rounds: number; best: number; total: number }>>;
+const CHANGES_KEY = 'woodshed.changes';
+/** The practice time of one-minute changes is logged under this key, like a song's. */
+export const CHANGES_SONG = 'practice:changes';
 
 // Dark-mode categorical slots, validated against the panel surface (see dataviz palette check).
 const SERIES = ['#3987e5', '#d95926', '#199e70', '#c98500', '#d55181'];
@@ -119,6 +124,35 @@ export class PracticeLog {
     write(DRILL_KEY, log);
   }
 
+  /**
+   * One round of one-minute changes: `count` clean switches in a minute between a pair of chords.
+   * The minute counts towards the day's practice time too.
+   */
+  recordChanges(pair: string, count: number) {
+    const log = read<ChangesLog>(CHANGES_KEY, {});
+    const day = ((log[pair] ??= {})[dayKey()] ??= { rounds: 0, best: 0, total: 0 });
+    day.rounds++;
+    day.best = Math.max(day.best, count);
+    day.total += count;
+    write(CHANGES_KEY, log);
+    const g = read<GlobalLog>(GLOBAL_KEY, { days: {}, titles: {} });
+    const d = (g.days[dayKey()] ??= {});
+    d[CHANGES_SONG] = (d[CHANGES_SONG] ?? 0) + 60_000;
+    g.titles[CHANGES_SONG] = 'One-minute changes';
+    write(GLOBAL_KEY, g);
+  }
+
+  /** One-minute changes, by chord pair and day. */
+  static changes(): ChangesLog {
+    return read<ChangesLog>(CHANGES_KEY, {});
+  }
+
+  /** The most changes in a minute for a pair, or null if it's never been played. */
+  static changesBest(pair: string): number | null {
+    const days = Object.values(PracticeLog.changes()[pair] ?? {});
+    return days.length ? Math.max(...days.map((d) => d.best)) : null;
+  }
+
   /** Find-the-note results by day. */
   static drills(): DrillLog {
     return read<DrillLog>(DRILL_KEY, {});
@@ -158,7 +192,8 @@ export class PracticeLog {
       <section class="pg-chart"><h4>Passage speed: best full pass each day</h4><div class="pg-legend" id="pgSpeedLegend"></div><div class="pg-plot" id="pgSpeed"></div></section>
       <section class="pg-table-wrap"><h4>Passages</h4><table class="pg-table" id="pgTable"></table></section>
       ${targetTable(PracticeLog.targets(this.song))}
-      ${drillTable(PracticeLog.drills())}`;
+      ${drillTable(PracticeLog.drills())}
+      ${changesSection(PracticeLog.changes())}`;
 
     // --- Chart 1: minutes per day, this song stacked under other songs.
     const days = Array.from({ length: 14 }, (_, i) => dayKey(addDays(today, i - 13)));
@@ -181,6 +216,8 @@ export class PracticeLog {
     }));
     host.querySelector('#pgSpeedLegend')!.innerHTML = series.map((s) => `<i style="background:${s.color}"></i>${esc(s.name)}`).join('');
     speedChart(host.querySelector('#pgSpeed')!, speedDays, series);
+    const changesPlot = host.querySelector<HTMLElement>('#pgChanges');
+    if (changesPlot) changesChart(changesPlot, host.querySelector('#pgChangesLegend')!, PracticeLog.changes());
 
     // --- Table view of the same data (every passage, not just the charted five).
     const table = host.querySelector('#pgTable')!;
@@ -211,6 +248,34 @@ function drillTable(log: DrillLog) {
     return `<tr><td>${shortDate(d)}</td><td>${r.solved} of ${r.asked}</td><td>${r.found}</td><td>${r.wrong}</td><td>${pct}%</td></tr>`;
   });
   return `<section class="pg-table-wrap"><h4>Find the note</h4><table class="pg-table" id="pgDrills"><thead><tr><th>Day</th><th>Answered</th><th>Notes found</th><th>Wrong notes</th><th>Accuracy</th></tr></thead><tbody>${rows.join('')}</tbody></table></section>`;
+}
+
+/** Pairs most played first. */
+const rankPairs = (log: ChangesLog) =>
+  Object.entries(log)
+    .map(([pair, byDay]) => ({ pair, byDay, rounds: Object.values(byDay).reduce((a, d) => a + d.rounds, 0) }))
+    .sort((a, b) => b.rounds - a.rounds);
+
+/** One-minute changes: a chart of the best minute each day for the most played pairs, and a table of every pair. */
+function changesSection(log: ChangesLog) {
+  const pairs = rankPairs(log);
+  if (!pairs.length) return '';
+  const rows = pairs.map(({ pair, byDay, rounds }) => {
+    const days = Object.keys(byDay).sort();
+    const last = byDay[days[days.length - 1]];
+    const best = Math.max(...Object.values(byDay).map((d) => d.best));
+    return `<tr><td>${esc(pair)}</td><td>${best}</td><td>${last.best}</td><td>${rounds}</td><td>${shortDate(days[days.length - 1])}</td></tr>`;
+  });
+  return `<section class="pg-chart"><h4>One-minute changes: best minute each day</h4><div class="pg-legend" id="pgChangesLegend"></div><div class="pg-plot" id="pgChanges"></div></section>
+    <section class="pg-table-wrap"><h4>Chord changes per minute</h4><table class="pg-table" id="pgChangesTable"><thead><tr><th>Chords</th><th>Personal best</th><th>Last day's best</th><th>Rounds</th><th>Last played</th></tr></thead><tbody>${rows.join('')}</tbody></table></section>`;
+}
+
+function changesChart(host: HTMLElement, legend: Element, log: ChangesLog) {
+  const shown = rankPairs(log).slice(0, SERIES.length);
+  const days = [...new Set(shown.flatMap((p) => Object.keys(p.byDay)))].sort().slice(-14);
+  const series = shown.map((p, i) => ({ name: p.pair, color: SERIES[i], values: days.map((d) => p.byDay[d]?.best ?? null) }));
+  legend.innerHTML = series.map((s) => `<i style="background:${s.color}"></i>${esc(s.name)}`).join('');
+  speedChart(host, days, series, { unit: '', tip: ' a minute', ref: null, minTop: 20, step: 20 });
 }
 
 /** The target-note game's last two weeks for this song, newest first (nothing until it's been played). */
@@ -310,21 +375,34 @@ function timeChart(host: HTMLElement, rows: { d: string; mine: number; other: nu
   host.addEventListener('pointerleave', () => (tip.style.display = 'none'));
 }
 
-function speedChart(host: HTMLElement, days: string[], series: { name: string; color: string; values: (number | null)[] }[]) {
+/** How a line chart reads its values: loop speeds in % with full tempo marked, or changes a minute. */
+interface LineScale {
+  unit: string;
+  /** After a value in the tooltip. */
+  tip: string;
+  ref: { value: number; label: string } | null;
+  minTop: number;
+  step: number;
+}
+const SPEED: LineScale = { unit: '%', tip: '%', ref: { value: 100, label: 'full tempo' }, minTop: 110, step: 40 };
+
+function speedChart(host: HTMLElement, days: string[], series: { name: string; color: string; values: (number | null)[] }[], scale = SPEED) {
   if (!days.length) {
     host.innerHTML = '<p class="empty-note pg-empty">No looped passages yet. Drag across some bars, loop them, and each full pass is logged here with its speed.</p>';
     return;
   }
   // Round ticks: four steps of a multiple of 10 (0/30/60/90/120 for most songs).
-  const top = Math.max(110, ...series.flatMap((s) => s.values.filter((v): v is number => v !== null)));
-  const max = Math.ceil(top / 40) * 40;
-  const { svg, tip, W, pad, y } = frame(host, max, (v) => `${Math.round(v)}%`);
+  const top = Math.max(scale.minTop, ...series.flatMap((s) => s.values.filter((v): v is number => v !== null)));
+  const max = Math.ceil(top / scale.step) * scale.step;
+  const { svg, tip, W, pad, y } = frame(host, max, (v) => `${Math.round(v)}${scale.unit}`);
   const x = (i: number) => (days.length === 1 ? (pad.l + W - pad.r) / 2 : pad.l + 14 + ((W - pad.l - pad.r - 28) * i) / (days.length - 1));
   // Reference: the song's written tempo.
-  svg.append(svgEl('line', { x1: pad.l, x2: W - pad.r, y1: y(100), y2: y(100), class: 'pg-ref' }));
-  const ref = svgEl('text', { x: W - pad.r - 2, y: y(100) - 4, 'text-anchor': 'end', class: 'pg-tick' });
-  ref.textContent = 'full tempo';
-  svg.append(ref);
+  if (scale.ref) {
+    svg.append(svgEl('line', { x1: pad.l, x2: W - pad.r, y1: y(scale.ref.value), y2: y(scale.ref.value), class: 'pg-ref' }));
+    const ref = svgEl('text', { x: W - pad.r - 2, y: y(scale.ref.value) - 4, 'text-anchor': 'end', class: 'pg-tick' });
+    ref.textContent = scale.ref.label;
+    svg.append(ref);
+  }
   days.forEach((d, i) => {
     if (days.length > 8 && i % 2) return;
     const t = svgEl('text', { x: x(i), y: y(0) + 15, 'text-anchor': 'middle', class: 'pg-tick' });
@@ -361,9 +439,9 @@ function speedChart(host: HTMLElement, days: string[], series: { name: string; c
       cross.style.display = 'block';
       const lines = series
         .filter((s) => s.values[i] !== null)
-        .map((s) => `<span><i style="background:${s.color}"></i>${esc(s.name)}</span><b>${s.values[i]}%</b>`)
+        .map((s) => `<span><i style="background:${s.color}"></i>${esc(s.name)}</span><b>${s.values[i]}${scale.tip}</b>`)
         .join('');
-      showTip(host, tip, svg as SVGSVGElement, x(i), `<b>${shortDate(d)}</b><div class="pg-tip-grid">${lines || '<span>No passes</span>'}</div>`);
+      showTip(host, tip, svg as SVGSVGElement, x(i), `<b>${shortDate(d)}</b><div class="pg-tip-grid">${lines || (scale === SPEED ? '<span>No passes</span>' : '<span>No rounds</span>')}</div>`);
     });
     svg.append(hit);
   });

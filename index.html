@@ -482,6 +482,30 @@
             <h3 id="pxKeyTitle">Chords in the key</h3>
             <div class="px-chords" id="pxChords"></div>
           </section>
+          <section class="px-changes" id="pxChanges" aria-labelledby="cmTitle" hidden>
+            <h3 id="cmTitle">One minute</h3>
+            <div class="cm-main">
+              <div class="cm-pair" id="cmPair"></div>
+              <div class="cm-clock">
+                <div class="cm-time" id="cmTime" role="timer" aria-label="Time left">1:00</div>
+                <div class="cm-count"><b id="cmCount">0</b> <span id="cmCountLabel">changes</span></div>
+                <div class="cm-heard" id="cmHeard" title="What the microphone hears"><span class="wp-level"></span>hearing <i>–</i></div>
+              </div>
+            </div>
+            <div class="cm-controls">
+              <button class="btn primary" id="cmStart">Start the minute</button>
+              <span class="cm-input">Listen with
+                <span class="segmented small" id="cmInput" role="group" aria-label="Listen with">
+                  <button data-value="mic">Mic</button>
+                  <button data-value="midi" title="A MIDI guitar or pickup, or any MIDI instrument (Chrome, Edge, Firefox)">MIDI</button>
+                </span>
+              </span>
+              <span class="cm-best" id="cmBest"></span>
+            </div>
+            <p class="cm-status" id="cmStatus" role="status"></p>
+            <p class="cm-tip">Strum every string of each chord cleanly and let it ring for a moment. The microphone checks the chord as a whole, which is approximate: a muffled string or a half strum may not count, and it can't tell chords that share most of their notes. A MIDI guitar is exact. Headphones aren't needed: nothing plays while you count.</p>
+            <div class="cm-recent" id="cmRecent"></div>
+          </section>
           <div class="px-foot">
             <p class="px-problem" id="pxProblem" role="status"></p>
             <button class="btn primary" id="pxCreate">Create</button>

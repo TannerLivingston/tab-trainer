@@ -6,6 +6,7 @@
 // Adding an exercise type: write an `ExerciseType` (fields for the dialog, defaults, normalize,
 // build) in its own file and add it to EXERCISE_TYPES below. The Practice dialog lists every type
 // and draws its fields; nothing else needs to change.
+import { changesExercise } from './changes';
 import { progressionExercise } from './progression';
 import { scaleWorkout } from './scaleWorkout';
 import { type SongSpec, writeTex } from './song';
@@ -14,7 +15,11 @@ import type { ExerciseType, Settings } from './types';
 export type { ExerciseType, Field, FieldOption, KeyChord, Settings } from './types';
 
 // Each type keeps its own settings shape; the registry only needs the common interface.
-export const EXERCISE_TYPES: ExerciseType[] = [progressionExercise as unknown as ExerciseType, scaleWorkout as unknown as ExerciseType];
+export const EXERCISE_TYPES: ExerciseType[] = [
+  progressionExercise as unknown as ExerciseType,
+  changesExercise as unknown as ExerciseType,
+  scaleWorkout as unknown as ExerciseType,
+];
 
 export const exerciseType = (id: string) => EXERCISE_TYPES.find((t) => t.id === id) ?? null;
 

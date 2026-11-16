@@ -5,6 +5,7 @@
 import { installA11y } from './a11y';
 import { prefs } from './app/ctx'; // the player, preferences and shared state come first
 import './app/parts'; // fretboard, overview, bar notes, wait mode, mic, practice log
+import * as changes from './app/changes';
 import * as chordSheet from './app/chordSheet';
 import * as drill from './app/drill';
 import * as exercise from './app/exercise';
@@ -28,7 +29,7 @@ import * as transport from './app/transport';
 import * as view from './app/view';
 import './style.css';
 
-for (const m of [menus, library, exercise, song, tracks, loops, practice, view, recording, transport, chordSheet, fretboardAids, drill, retabUi, progress, pedals, stand, mic, soundCheck, keyboard]) m.init();
+for (const m of [menus, library, exercise, changes, song, tracks, loops, practice, view, recording, transport, chordSheet, fretboardAids, drill, retabUi, progress, pedals, stand, mic, soundCheck, keyboard]) m.init();
 
 // With no song open, the fretboard is a standard-tuned neck to explore scales on.
 setupFreeFretboard();

@@ -41,6 +41,8 @@ export interface Prefs {
   neckLimit: NeckLimitPref;
   /** The scale on the fretboard when no song is open (roadmap #5). */
   freeScale: ScaleSetting;
+  /** One-minute changes: the chord pairs played most recently (exercise ids), newest first. */
+  changesRecent: string[];
 }
 
 export interface NeckLimitPref {
@@ -117,6 +119,7 @@ const DEFAULT_PREFS: Prefs = {
   chordTones: { practice: true, songs: false },
   neckLimit: { mode: 'none', string: 0, notes: [] },
   freeScale: { root: null, type: 'minorPent', pos: -1 },
+  changesRecent: [],
 };
 
 function read<T>(key: string): Partial<T> | null {

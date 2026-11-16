@@ -8,6 +8,7 @@ import { pluck } from '../pluck';
 import { keyName } from '../scales';
 import { toast } from '../toast';
 import { $, api, closePopups, escapeHtml, persistPrefs, prefs, state } from './ctx';
+import { renderChanges, stopChanges } from './changes';
 import { openScales } from './fretboardPanel';
 import { loadScore } from './library';
 
@@ -30,7 +31,10 @@ export function setPractice(open: boolean) {
   if (open) {
     current = startingPoint();
     render();
-  } else draft = { score: api.score, value: current };
+  } else {
+    stopChanges();
+    draft = { score: api.score, value: current };
+  }
   $('practiceModal').hidden = !open;
 }
 
@@ -134,8 +138,18 @@ function refresh(editing?: Element) {
   }
   const problem = type.problem(type.normalize(settings));
   $('pxProblem').textContent = problem;
-  $<HTMLButtonElement>('pxCreate').disabled = !!problem;
+  const create = $<HTMLButtonElement>('pxCreate');
+  create.disabled = !!problem;
+  // One-minute changes runs in the dialog; its song version is the second choice.
+  const timed = type.id === 'changes';
+  create.textContent = timed ? 'Open as a song' : 'Create';
+  create.classList.toggle('primary', !timed);
+  create.title = timed ? 'The two chords strummed back and forth as a song: loop it, slow it down, or check each change with wait mode' : '';
   renderKeyChords();
+  renderChanges(type, settings, problem, (s) => {
+    current.settings = { ...s };
+    refresh();
+  });
 }
 
 function renderKeyChords() {

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { nameChord } from '../src/chords';
 import { fromNumeral, numeralFor, parseChord, splitProgression, toNumeral, type KeyRef } from '../src/numerals';
 import { EXERCISE_TYPES, exerciseId, makeExercise, parseExerciseId } from '../src/practice';
+import { changePair, changesExercise, type ChangesSettings, chordOf } from '../src/practice/changes';
 import { diatonicChords, PRESETS, progressionExercise, type ProgressionSettings } from '../src/practice/progression';
 import { exerciseOf, exerciseScore } from '../src/practice/score';
 import { fitPosition, type Pattern, PATTERNS, patternNotes, scaleWorkout, type ScaleWorkoutSettings, workoutNotes } from '../src/practice/scaleWorkout';
@@ -287,5 +288,46 @@ describe('scale workout', () => {
     expect(ex.song.scale).toEqual({ root: 7, type: 'major', system: 'caged', pos: 0 });
     expect(exerciseOf(exerciseScore(ex))?.scale).toEqual(ex.song.scale);
     expect(EXERCISE_TYPES.map((t) => t.id)).toContain('scales');
+  });
+});
+
+describe('one-minute changes exercise', () => {
+  const ctype = changesExercise as unknown as (typeof EXERCISE_TYPES)[number];
+  const makeC = (s: Partial<ChangesSettings>) => makeExercise(ctype, { ...changesExercise.defaults, ...s });
+
+  it('picks chords by numeral in the key, or by name', () => {
+    const byNumeral = changePair({ ...changesExercise.defaults, key: 7, a: 'I', b: 'IV' });
+    expect(byNumeral.chords.map((c) => c.name)).toEqual(['G', 'C']);
+    expect(byNumeral.id).toBe('C ↔ G');
+    const byName = changePair({ ...changesExercise.defaults, key: 7, a: 'Am', b: 'E' });
+    expect(byName.chords.map((c) => [c.name, c.numeral])).toEqual([
+      ['Am', 'ii'],
+      ['E', 'VI'],
+    ]);
+    expect(chordOf('Bb', { tonic: 0, mode: 'major' })).toEqual({ root: 10, suffix: '' });
+  });
+
+  it('names the pair the same either way round, with the voicing', () => {
+    const a = changePair({ ...changesExercise.defaults, a: 'D', b: 'A', voicing: 'power' });
+    const b = changePair({ ...changesExercise.defaults, a: 'A', b: 'D', voicing: 'power' });
+    expect(a.id).toBe('A5 ↔ D5 · power chords');
+    expect(b.id).toBe(a.id);
+  });
+
+  it('writes the pair as a song: full bars, a bar per chord', () => {
+    const ex = makeC({ a: 'Am', b: 'F' });
+    const score = exerciseScore(ex);
+    expect(badBars(score)).toEqual([]);
+    expect(score.masterBars.length).toBe(2);
+    expect(ex.song.title).toBe('Am ↔ F: chord changes');
+    expect(exerciseOf(score)?.typeId).toBe('changes');
+  });
+
+  it('needs two different chords, and keeps settings from a link valid', () => {
+    expect(() => makeC({ a: 'IV', b: 'C' })).toThrow(/two different chords/);
+    expect(() => makeC({ a: 'C', b: 'C', voicing: 'power', key: 0 })).toThrow(/two different/);
+    const parsed = parseExerciseId('changes:a=Q&b=F%23m&key=99&voicing=nope');
+    expect(parsed?.settings).toMatchObject({ a: 'I', b: 'F♯m', key: 11, voicing: 'open' });
+    expect(EXERCISE_TYPES.map((t) => t.id)).toContain('changes');
   });
 });

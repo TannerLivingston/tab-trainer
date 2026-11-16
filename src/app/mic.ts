@@ -7,6 +7,7 @@ import { noteName, tuningInfo } from '../tuning';
 import { makeTargets, type TargetMode, type TargetResult, type TargetTally } from '../targetGame';
 import { type WaitStatus } from '../waitMode';
 import { $, api, app, type Beat, closePopups, escapeHtml, prefs, state } from './ctx';
+import { changesOn } from './changes';
 import { drillOn, setDrill } from './drill';
 import { chordSpans, spellPc } from './fretboardAids';
 import { fretNotes } from './fretboardPanel';
@@ -46,7 +47,7 @@ function micErrorMessage(err: unknown) {
 export const waitOn = () => waitMode.active || targetGame.active;
 
 export function releaseMic() {
-  if (!waitOn() && !drillOn() && $('tunerModal').hidden) listener.stop();
+  if (!waitOn() && !drillOn() && !changesOn() && $('tunerModal').hidden) listener.stop();
 }
 
 function muteForWait(on: boolean) {

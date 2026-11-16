@@ -22,6 +22,7 @@ const checks = [
   ['accessibility, practice exercise (axe-core)', ['scripts/a11y-check.mjs', 'http://127.0.0.1:5180/?practice=progression&fretboard=1&chords=1']],
   ['scales without a tab: the fretboard on its own and a scale workout', ['tests/e2e/scale-workout.mjs']],
   ['find the note with a synthesised mic', ['tests/e2e/note-drill.mjs']],
+  ['one-minute changes with a synthesised mic', ['tests/e2e/changes.mjs']],
 ];
 
 const run = (args) =>

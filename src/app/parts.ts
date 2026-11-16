@@ -14,6 +14,7 @@ import { noteName } from '../tuning';
 import { TargetGame } from '../targetGame';
 import { WaitMode } from '../waitMode';
 import { $, api, isPlaying, persistPrefs, prefs, setPlaying, state } from './ctx';
+import { changesMidi, changesPitch } from './changes';
 import { updateNumerals } from './chordSheet';
 import { drillMidi, drillPitch } from './drill';
 import { applyLimit } from './fretboardAids';
@@ -97,6 +98,7 @@ export const targetGame = new TargetGame({
 
 export const midiIn = new MidiInput((midi) => {
   drillMidi(midi);
+  changesMidi(midi);
   waitMode.onMidiNote(midi);
   targetGame.onMidiNote(midi, state.pitch);
   if (waitOn()) showHeard(noteName(midi), 1, isTargetNote(midi));
@@ -104,6 +106,7 @@ export const midiIn = new MidiInput((midi) => {
 
 export const listener = new PitchListener((r) => {
   drillPitch(r);
+  changesPitch(r);
   waitMode.onPitch(r);
   targetGame.onPitch(r, state.pitch);
   if (waitOn()) renderWaitHearing(r);
