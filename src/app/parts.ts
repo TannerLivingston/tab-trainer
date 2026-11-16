@@ -1,6 +1,7 @@
 // The long-lived parts of the page: fretboard, scale overlay, arrangement overview, bar notes,
 // wait mode with its inputs, and the practice log. Their callbacks reach into the feature
 // modules, but only when called, so it's safe that those load first.
+import { EchoGame } from '../echo';
 import { Fretboard } from '../fretboard';
 import { MidiInput } from '../midiInput';
 import { BarNotes } from '../notes';
@@ -17,6 +18,7 @@ import { $, api, isPlaying, persistPrefs, prefs, setPlaying, state } from './ctx
 import { changesMidi, changesPitch } from './changes';
 import { updateNumerals } from './chordSheet';
 import { drillMidi, drillPitch } from './drill';
+import { onEchoResult, renderEchoStatus } from './echo';
 import { applyLimit } from './fretboardAids';
 import { setLoopBars, setLooping } from './loops';
 import { isTargetNote, onTargetResult, renderTargetStatus, renderTuner, renderWaitHearing, renderWaitStatus, showHeard, waitOn } from './mic';
@@ -96,11 +98,18 @@ export const targetGame = new TargetGame({
   onTarget: () => renderTargetStatus(),
 });
 
+// Call and response: wait mode's variant on a call-and-response exercise, checking each echo.
+export const echoGame = new EchoGame({
+  onResult: (r, tally) => onEchoResult(r, tally),
+  onChange: () => renderEchoStatus(),
+});
+
 export const midiIn = new MidiInput((midi) => {
   drillMidi(midi);
   changesMidi(midi);
   waitMode.onMidiNote(midi);
   targetGame.onMidiNote(midi, state.pitch);
+  echoGame.onMidiNote(midi, state.pitch);
   if (waitOn()) showHeard(noteName(midi), 1, isTargetNote(midi));
 });
 
@@ -109,6 +118,7 @@ export const listener = new PitchListener((r) => {
   changesPitch(r);
   waitMode.onPitch(r);
   targetGame.onPitch(r, state.pitch);
+  echoGame.onPitch(r, state.pitch);
   if (waitOn()) renderWaitHearing(r);
   if (!$('tunerModal').hidden) renderTuner(r);
 });

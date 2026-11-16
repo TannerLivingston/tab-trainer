@@ -71,8 +71,8 @@ function addSearch(host: HTMLElement) {
 function practiceItem() {
   const b = document.createElement('button');
   b.className = 'menu-item lib-item practice-item';
-  b.innerHTML = `<span class="ext">${ICONS.note}</span><span class="mi-text"><span class="mi-name">Practice…</span><span class="mi-sub">Chords in a key, progressions, backing tracks and scale workouts</span></span>`;
-  b.dataset.search = 'practice exercise chords progression backing track scale workout';
+  b.innerHTML = `<span class="ext">${ICONS.note}</span><span class="mi-text"><span class="mi-name">Practice…</span><span class="mi-sub">Chords in a key, progressions, backing tracks, scales, licks, call and response</span></span>`;
+  b.dataset.search = 'practice exercise chords progression backing track scale workout licks call and response improv';
   b.onclick = () => {
     closePopups();
     setPractice(true);
@@ -174,6 +174,12 @@ function open(data: Uint8Array | Score, name: string, remember: boolean) {
   state.fileName = name;
   setLoading(`Reading ${name}…`);
   api.stop();
+  // The old song's loop names its beats: drawn on the new song it would point at nothing. alphaTab
+  // 1.8.4 keeps the highlighted beats after clearPlaybackRangeHighlight() and draws them again after
+  // the next render (a `realBounds` crash), so forget them too.
+  api.clearPlaybackRangeHighlight();
+  api.playbackRange = null;
+  Object.assign(api, { _selectionStart: undefined, _selectionEnd: undefined });
   api.settings.notation.elements.set(alphaTab.NotationElement.GuitarTuning, true);
   api.updateSettings();
   try {

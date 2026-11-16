@@ -9,9 +9,10 @@ import { type WaitStatus } from '../waitMode';
 import { $, api, app, type Beat, closePopups, escapeHtml, prefs, state } from './ctx';
 import { changesOn } from './changes';
 import { drillOn, setDrill } from './drill';
+import { callExercise, echoRounds, resetEcho } from './echo';
 import { chordSpans, spellPc } from './fretboardAids';
 import { fretNotes } from './fretboardPanel';
-import { fretboard, listener, midiIn, practiceLog, targetGame, waitMode } from './parts';
+import { echoGame, fretboard, listener, midiIn, practiceLog, targetGame, waitMode } from './parts';
 import { setSource } from './recording';
 
 export let waitMuted: { track: number; wasMuted: boolean } | null = null;
@@ -44,7 +45,7 @@ function micErrorMessage(err: unknown) {
 }
 
 /** Wait mode is on: waiting for each note, or playing the target-note game. */
-export const waitOn = () => waitMode.active || targetGame.active;
+export const waitOn = () => waitMode.active || targetGame.active || echoGame.active;
 
 export function releaseMic() {
   if (!waitOn() && !drillOn() && !changesOn() && $('tunerModal').hidden) listener.stop();
@@ -94,6 +95,8 @@ export async function startWaitInput(): Promise<string | null> {
  */
 function gameMode(): TargetMode | null {
   if (prefs.waitFor !== 'notes') return prefs.waitFor;
+  // Call and response in free mode: the call is not yours to play, so aim at chord tones instead.
+  if (callExercise()) return 'tones';
   const track = api.score?.tracks[state.fbTrack];
   const hasNotes = !!track?.staves[0]?.bars.some((b) => b.voices.some((v) => v.beats.some((x) => !x.isRest && x.notes.length)));
   return hasNotes ? null : 'tones';
@@ -105,14 +108,19 @@ let lastResult: TargetResult | null = null;
 export async function setWait(on: boolean) {
   if (!api.score) return;
   const mode = on ? gameMode() : null;
-  if (on && mode && !chordSpans().length) {
+  const echo = on ? echoRounds() : [];
+  if (on && !echo.length && mode && !chordSpans().length) {
     toast('No chords to aim for here: the target-note game needs chord names in the song, or strummed chords in the tab.', { ms: 5000 });
     return;
   }
   if (on && drillOn()) await setDrill(false);
   const how = on ? await startWaitInput() : null;
   if (on && !how) return;
-  if (on && mode) {
+  if (on && echo.length) {
+    resetEcho();
+    echoGame.start(echo, api.tickPosition);
+    toast(`Call and response: listen to each phrase, then play it back in the gap after it. Right notes in the right order count; timing is up to you (${how}; headphones help the mic hear only you).`, { ms: 6000 });
+  } else if (on && mode) {
     game = mode;
     lastResult = null;
     targetGame.start(makeTargets(chordSpans(), mode), api.tickPosition);
@@ -127,6 +135,7 @@ export async function setWait(on: boolean) {
     toast(`Wait mode: ${api.score.tracks[state.fbTrack].name} is muted. You play it; playback waits for each note (${how}).`, { ms: 5000 });
   } else {
     targetGame.stop();
+    echoGame.stop();
     waitMode.stop();
     muteForWait(false);
     midiIn.stop();
@@ -203,7 +212,9 @@ export function renderWaitStatus(s: WaitStatus) {
 let hearingAt = 0;
 
 export const isTargetNote = (midi: number) =>
-  targetGame.active
+  echoGame.active
+    ? !!echoGame.current?.notes.some((n) => (((midi - state.pitch - n.pc) % 12) + 12) % 12 === 0)
+    : targetGame.active
     ? !!targetGame.current?.pcs.includes((((midi - state.pitch) % 12) + 12) % 12)
     : !!waitMode.current?.pitches.some((p) => (midi - state.pitch - p) % 12 === 0);
 

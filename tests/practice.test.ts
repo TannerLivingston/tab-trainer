@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { nameChord } from '../src/chords';
 import { fromNumeral, numeralFor, parseChord, splitProgression, toNumeral, type KeyRef } from '../src/numerals';
 import { EXERCISE_TYPES, exerciseId, makeExercise, parseExerciseId } from '../src/practice';
+import { callPlan, callResponseExercise, type CallSettings, callRounds } from '../src/practice/callResponse';
 import { changePair, changesExercise, type ChangesSettings, chordOf } from '../src/practice/changes';
+import { lickExercise, type LickSettings, placedLicks } from '../src/practice/lickExercise';
 import { diatonicChords, PRESETS, progressionExercise, type ProgressionSettings } from '../src/practice/progression';
 import { exerciseOf, exerciseScore } from '../src/practice/score';
 import { fitPosition, type Pattern, PATTERNS, patternNotes, scaleWorkout, type ScaleWorkoutSettings, workoutNotes } from '../src/practice/scaleWorkout';
@@ -329,5 +331,136 @@ describe('one-minute changes exercise', () => {
     const parsed = parseExerciseId('changes:a=Q&b=F%23m&key=99&voicing=nope');
     expect(parsed?.settings).toMatchObject({ a: 'I', b: 'F♯m', key: 11, voicing: 'open' });
     expect(EXERCISE_TYPES.map((t) => t.id)).toContain('changes');
+  });
+});
+
+describe('licks exercise', () => {
+  const ltype = lickExercise as unknown as (typeof EXERCISE_TYPES)[number];
+  const makeL = (s: Partial<LickSettings>) => makeExercise(ltype, { ...lickExercise.defaults, ...s });
+  /** A track's notes as sounding pitches (bends included), in order. */
+  const sounding = (score: Score, track: number, bars?: [number, number]) =>
+    score.tracks[track].staves[0].bars
+      .filter((b) => !bars || (b.index >= bars[0] && b.index < bars[1]))
+      .flatMap((bar) => bar.voices[0].beats.flatMap((b) => b.notes.map((n) => n.realValue + (n.hasBend ? n.bendPoints![n.bendPoints!.length - 1].value / 2 : 0))));
+
+  const cases: [string, Partial<LickSettings>][] = [
+    ['A minor pentatonic, all licks, blues backing', {}],
+    ['E blues box 3, no backing', { root: 4, scale: 'blues', position: 'box:3', backing: 'none' }],
+    ['G major pentatonic box 5, funk over two chords', { root: 7, scale: 'majorPent', position: 'box:5', backing: 'funk', chords: 'two' }],
+    ['C major, the A shape, ballad vamp', { root: 0, scale: 'major', position: 'caged:4', backing: 'ballad', chords: 'vamp' }],
+    ['D Mixolydian, 3 per string, rock', { root: 2, scale: 'mixolydian', position: '3nps:3', backing: 'rock', chords: 'two' }],
+    ['one lick: bend to the 5th in F♯', { root: 6, scale: 'minorPent', lick: 'bend5', position: 'box:2', backing: 'none' }],
+  ];
+
+  it.each(cases)('%s: parses, and every bar is full', (_name, s) => {
+    const ex = makeL(s);
+    const score = exerciseScore(ex);
+    expect(badBars(score)).toEqual([]);
+    expect(sounding(score, 0).length).toBeGreaterThan(2);
+    expect(exerciseOf(score)?.scale).toEqual(ex.song.scale);
+  });
+
+  it('writes bends, hammer-ons, slides and vibrato as tab', () => {
+    const score = exerciseScore(makeL({ backing: 'none' }));
+    const notes = score.tracks[0].staves[0].bars.flatMap((b) => b.voices[0].beats.flatMap((x) => x.notes));
+    expect(notes.some((n) => n.hasBend)).toBe(true);
+    expect(notes.some((n) => n.isHammerPullOrigin)).toBe(true);
+    expect(notes.some((n) => n.slideOutType !== 0)).toBe(true);
+    expect(notes.some((n) => n.vibrato !== 0)).toBe(true);
+  });
+
+  it('goes round the backing progression with the licks, chord names above the lead', () => {
+    const ex = makeL({ backing: 'blues', chords: 'blues', lick: 'bend5' });
+    const score = exerciseScore(ex);
+    expect(score.masterBars.length).toBe(12);
+    expect(score.tracks.map((t) => t.name)).toEqual(['Lead', 'Rhythm guitar', 'Bass', 'Drums']);
+    expect(chordNames(score, 0)).toEqual(['A7', 'D7', 'A7', 'E7', 'D7', 'A7', 'E7']);
+    // The one-bar lick in every bar.
+    expect(sounding(score, 0, [0, 1])).toEqual(sounding(score, 0, [11, 12]));
+    expect(ex.song.key).toEqual({ tonic: 9, mode: 'major' });
+    // A minor vamp is in the minor key, one chord name for the whole vamp.
+    const vamp = exerciseScore(makeL({ backing: 'rock', chords: 'vamp' }));
+    expect(chordNames(vamp, 0)).toEqual(['Am']);
+  });
+
+  it('the same lick in another key is the same tune, moved', () => {
+    const tune = (root: number) => {
+      const p = placedLicks({ ...lickExercise.defaults, root, lick: 'walkup' })[0].placed.map((n) => n.midi);
+      return { first: p[0], steps: p.map((m) => m - p[0]) };
+    };
+    const a = tune(9);
+    for (let root = 0; root < 12; root++) {
+      expect(tune(root).steps).toEqual(a.steps);
+      expect((((tune(root).first - root) % 12) + 12) % 12).toBe(7);
+    }
+  });
+
+  it('names it, and keeps settings from a link valid', () => {
+    expect(makeL({ lick: 'bend5', root: 4 }).song.title).toBe('Bend to the 5th in E');
+    expect(makeL({}).song.subtitle).toBe('Licks · box 1, frets 5–8 · Blues shuffle backing');
+    const parsed = parseExerciseId('licks:scale=major&lick=bend5&position=box%3A2&backing=nope');
+    expect(parsed?.settings).toMatchObject({ scale: 'major', lick: 'all', position: 'caged:2', backing: 'blues' });
+    expect(EXERCISE_TYPES.map((t) => t.id)).toContain('licks');
+  });
+});
+
+describe('call and response exercise', () => {
+  const ctype = callResponseExercise as unknown as (typeof EXERCISE_TYPES)[number];
+  const makeR = (s: Partial<CallSettings>) => makeExercise(ctype, { ...callResponseExercise.defaults, ...s });
+
+  const cases: [string, Partial<CallSettings>][] = [
+    ['defaults: one-bar licks over a rock vamp', {}],
+    ['two-bar licks, 12-bar blues shuffle', { bars: 2, chords: 'blues', style: 'blues' }],
+    ['made-up phrases in G major, the C shape', { source: 'scale', root: 7, scale: 'major', position: 'caged:3' }],
+    ['made-up two-bar phrases, E blues box 4, funk', { source: 'scale', bars: 2, root: 4, scale: 'blues', position: 'box:4', style: 'funk', chords: 'two' }],
+    ['free mode, Mixolydian, 3 per string', { check: 'free', scale: 'mixolydian', position: '3nps:5', set: 7 }],
+  ];
+
+  it.each(cases)('%s: full bars, a call then an empty gap as long', (_name, s) => {
+    const ex = makeR(s);
+    const score = exerciseScore(ex);
+    expect(badBars(score)).toEqual([]);
+    expect(score.tracks[0].name).toBe('Call');
+    const set = ex.settings as CallSettings;
+    const plan = callPlan(set);
+    expect(plan.calls.length).toBeGreaterThan(0);
+    const bars = score.tracks[0].staves[0].bars;
+    const hasNotes = (i: number) => bars[i].voices[0].beats.some((b) => b.notes.length);
+    plan.calls.forEach((_c, i) => {
+      const call = i * 2 * set.bars;
+      expect(hasNotes(call)).toBe(true);
+      for (let b = call + set.bars; b < call + 2 * set.bars; b++) expect(hasNotes(b)).toBe(false);
+    });
+  });
+
+  it('checks each gap against the call just played', () => {
+    const ex = makeR({ chords: 'blues', style: 'blues' });
+    const score = exerciseScore(ex);
+    const rounds = callRounds(ex.settings as CallSettings);
+    expect(rounds.length).toBe(6);
+    for (const r of rounds) {
+      const callBar = r.callStart / 3840;
+      const played = score.tracks[0].staves[0].bars[callBar].voices[0].beats.flatMap((b) =>
+        b.notes.map((n) => n.realValue + (n.hasBend ? n.bendPoints![n.bendPoints!.length - 1].value / 2 : 0)),
+      );
+      expect(r.notes.map((n) => n.midi)).toEqual(played);
+      expect(r.end - r.start).toBe(3840);
+      expect(r.start - r.callStart).toBe(3840);
+    }
+    expect(callRounds({ ...(ex.settings as CallSettings), check: 'free' })).toEqual([]);
+  });
+
+  it('the same settings give the same phrases; another set gives others', () => {
+    const a = makeR({ source: 'scale', set: 3 }).tex;
+    expect(makeR({ source: 'scale', set: 3 }).tex).toBe(a);
+    expect(makeR({ source: 'scale', set: 4 }).tex).not.toBe(a);
+  });
+
+  it('has licks of both lengths for every scale, and keeps settings from a link valid', () => {
+    for (const scale of ['minorPent', 'blues', 'majorPent', 'major', 'mixolydian'] as const)
+      for (const bars of [1, 2] as const) expect(() => makeR({ scale, bars })).not.toThrow();
+    const parsed = parseExerciseId('callResponse:bars=3&check=maybe&set=500&style=polka');
+    expect(parsed?.settings).toMatchObject({ bars: 1, check: 'echo', set: 99, style: 'rock' });
+    expect(EXERCISE_TYPES.map((t) => t.id)).toContain('callResponse');
   });
 });

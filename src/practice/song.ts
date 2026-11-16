@@ -11,9 +11,10 @@ export const barTicks = (ts: [number, number]) => (QUARTER * 4 * ts[0]) / ts[1];
 
 /**
  * One note: a fretted note (string 1 = the highest string, as alphaTex counts; `ring` lets it ring
- * on, `dead` mutes it), or a drum (a General MIDI percussion note).
+ * on, `dead` mutes it, `fx` adds alphaTex note effects like 'h', 'sl', 'v' or 'b (0 4)'), or a drum
+ * (a General MIDI percussion note).
  */
-export type NoteSpec = { fret: number; string: number; dead?: boolean; ring?: boolean } | { drum: number };
+export type NoteSpec = { fret: number; string: number; dead?: boolean; ring?: boolean; fx?: string[] } | { drum: number };
 
 export interface BeatSpec {
   /** Empty = a rest. */
@@ -111,7 +112,11 @@ export function keySignature(key: KeyRef): string {
 function writeBeat(b: BeatSpec, drums: boolean): string {
   const v = VALUES.find(([t]) => t === b.ticks);
   if (!v) throw new Error(`No note value lasts ${b.ticks} ticks`);
-  const notes = b.notes.map((n) => ('drum' in n ? String(n.drum) : `${n.dead ? 'x' : n.fret}.${n.string}${n.ring ? '{lr}' : ''}`));
+  const notes = b.notes.map((n) => {
+    if ('drum' in n) return String(n.drum);
+    const fx = [...(n.ring ? ['lr'] : []), ...(n.fx ?? [])];
+    return `${n.dead ? 'x' : n.fret}.${n.string}${fx.length ? `{${fx.join(' ')}}` : ''}`;
+  });
   // Drum notes are bare numbers ("42.8" would read as fret 42, string 8) and note effects would read
   // as beat effects, so those always go in parentheses.
   const bare = notes.length === 1 && !drums && !notes[0].includes('{');

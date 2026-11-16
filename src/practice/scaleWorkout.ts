@@ -42,7 +42,7 @@ export function fitPosition(position: unknown, scale: ScaleType): string {
   return `${system}:${intIn(which, 1, shapeCount(scale, system), 1)}`;
 }
 
-const parsePosition = (position: string) => {
+export const parsePosition = (position: string) => {
   const [system, which] = position.split(':') as [ShapeSystem, string];
   return { system, index: which === 'all' ? -1 : Number(which) - 1 };
 };
@@ -143,7 +143,7 @@ function normalize(raw: Record<string, unknown>): ScaleWorkoutSettings {
 }
 
 /** The shapes this scale has, by system, with a whole-neck choice for each. */
-function positionOptions(s: ScaleWorkoutSettings): FieldOption[] {
+export function positionOptions(s: Pick<ScaleWorkoutSettings, 'root' | 'scale'>): FieldOption[] {
   return shapeSystems(s.scale).flatMap((system) => {
     const group = SYSTEM_NAMES[system];
     const shapes = scaleShapes({ root: s.root, type: s.scale }, STANDARD, system);

@@ -182,6 +182,8 @@ export function openExercise(type: ExerciseType, settings: Settings): boolean {
     prefs.practice = ex.id;
     persistPrefs();
     loadScore(score, ex.song.title);
+    if (ex.type.id === 'callResponse' && ex.settings.check === 'echo')
+      toast('Call and response: press W (or Wait) and the mic checks each echo. Play, listen to the call, answer in the gap.', { ms: 6000 });
     return true;
   } catch (e) {
     toast(`Couldn't write that exercise: ${(e as Error).message}`, { ms: 5000 });

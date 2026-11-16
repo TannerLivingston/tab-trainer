@@ -6,7 +6,7 @@ import { watchAudio } from './audio';
 import { $, api, app, type Beat, fmtTime, isPlaying, markUserSeek, type MasterBar, type Note, state, stopPlayback, togglePlay, transport, userSeekAt } from './ctx';
 import { showFretboardBeats } from './fretboardPanel';
 import { updateChordTones } from './fretboardAids';
-import { barNotes, overview, practiceLog, scaleControls, targetGame, waitMode } from './parts';
+import { barNotes, echoGame, overview, practiceLog, scaleControls, targetGame, waitMode } from './parts';
 import { onLoopWrapped, setOriginalTempo } from './practice';
 import { updateGoalRing } from './progress';
 import { refreshSectionChips, sectionAt } from './sections';
@@ -153,6 +153,7 @@ export function init() {
     if (transport.starting && !e.isSeek && isPlaying()) transport.starting = false;
     waitMode.onPosition(e.currentTick, isPlaying(), e.isSeek);
     targetGame.onPosition(e.currentTick, e.isSeek);
+    echoGame.onPosition(e.currentTick, e.isSeek);
     updateChordTones(e.currentTick);
     const lengthChanged = state.endTick !== (e.endTick || 1);
     state.endTick = e.endTick || 1;

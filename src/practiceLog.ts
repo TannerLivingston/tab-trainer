@@ -18,6 +18,9 @@ const targetKey = (song: string) => `woodshed.targets.${song}`;
 /** date → find-the-note questions asked and answered, notes found and wrong notes (all songs, or none). */
 export type DrillLog = Record<string, { asked: number; solved: number; found: number; wrong: number }>;
 const DRILL_KEY = 'woodshed.drills';
+/** date → call-and-response rounds played and echoed note for note, notes echoed of those asked for, and wrong notes (all exercises). */
+export type EchoLog = Record<string, { rounds: number; echoed: number; notes: number; of: number; wrong: number }>;
+const ECHO_KEY = 'woodshed.echoes';
 /** chord pair ("C ↔ G") → date → one-minute rounds played, the most changes in one, and changes in all of them. */
 export type ChangesLog = Record<string, Record<string, { rounds: number; best: number; total: number }>>;
 const CHANGES_KEY = 'woodshed.changes';
@@ -124,6 +127,23 @@ export class PracticeLog {
     write(DRILL_KEY, log);
   }
 
+  /** One call-and-response round, scored. Not tied to a song: the phrases change with the settings. */
+  recordEcho(ok: boolean, notes: number, of: number, wrong: number) {
+    const log = read<EchoLog>(ECHO_KEY, {});
+    const day = (log[dayKey()] ??= { rounds: 0, echoed: 0, notes: 0, of: 0, wrong: 0 });
+    day.rounds++;
+    if (ok) day.echoed++;
+    day.notes += notes;
+    day.of += of;
+    day.wrong += wrong;
+    write(ECHO_KEY, log);
+  }
+
+  /** Call and response results by day. */
+  static echoes(): EchoLog {
+    return read<EchoLog>(ECHO_KEY, {});
+  }
+
   /**
    * One round of one-minute changes: `count` clean switches in a minute between a pair of chords.
    * The minute counts towards the day's practice time too.
@@ -193,6 +213,7 @@ export class PracticeLog {
       <section class="pg-table-wrap"><h4>Passages</h4><table class="pg-table" id="pgTable"></table></section>
       ${targetTable(PracticeLog.targets(this.song))}
       ${drillTable(PracticeLog.drills())}
+      ${echoTable(PracticeLog.echoes())}
       ${changesSection(PracticeLog.changes())}`;
 
     // --- Chart 1: minutes per day, this song stacked under other songs.
@@ -248,6 +269,18 @@ function drillTable(log: DrillLog) {
     return `<tr><td>${shortDate(d)}</td><td>${r.solved} of ${r.asked}</td><td>${r.found}</td><td>${r.wrong}</td><td>${pct}%</td></tr>`;
   });
   return `<section class="pg-table-wrap"><h4>Find the note</h4><table class="pg-table" id="pgDrills"><thead><tr><th>Day</th><th>Answered</th><th>Notes found</th><th>Wrong notes</th><th>Accuracy</th></tr></thead><tbody>${rows.join('')}</tbody></table></section>`;
+}
+
+/** Call and response, last two weeks, newest first (nothing until it's been played). */
+function echoTable(log: EchoLog) {
+  const days = Object.keys(log).sort().reverse().slice(0, 14);
+  if (!days.length) return '';
+  const rows = days.map((d) => {
+    const r = log[d];
+    const pct = Math.round((r.notes / Math.max(1, r.of + r.wrong)) * 100);
+    return `<tr><td>${shortDate(d)}</td><td>${r.echoed} of ${r.rounds}</td><td>${r.notes} of ${r.of}</td><td>${r.wrong}</td><td>${pct}%</td></tr>`;
+  });
+  return `<section class="pg-table-wrap"><h4>Call and response</h4><table class="pg-table" id="pgEchoes"><thead><tr><th>Day</th><th>Echoed</th><th>Notes in order</th><th>Wrong notes</th><th>Accuracy</th></tr></thead><tbody>${rows.join('')}</tbody></table></section>`;
 }
 
 /** Pairs most played first. */

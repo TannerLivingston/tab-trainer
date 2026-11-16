@@ -23,6 +23,7 @@ const checks = [
   ['scales without a tab: the fretboard on its own and a scale workout', ['tests/e2e/scale-workout.mjs']],
   ['find the note with a synthesised mic', ['tests/e2e/note-drill.mjs']],
   ['one-minute changes with a synthesised mic', ['tests/e2e/changes.mjs']],
+  ['licks, and call and response with a synthesised mic', ['tests/e2e/call-response.mjs']],
 ];
 
 const run = (args) =>
