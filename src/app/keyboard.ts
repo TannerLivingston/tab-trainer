@@ -11,6 +11,7 @@ import { setCountIn, setMetronome, setPitch, setSpeed } from './practice';
 import { setProgress } from './progress';
 import { closeSync, tap } from './recording';
 import { editSection } from './sections';
+import { setSoloModal, toggleSolo } from './solo';
 import { setSoundCheck } from './soundCheck';
 import { setStand } from './stand';
 import { stepBar } from './transport';
@@ -48,6 +49,7 @@ export function init() {
         ['soundModal', () => setSoundCheck(false)],
         ['syncModal', () => closeSync()],
         ['progressModal', () => setProgress(false)],
+        ['soloModal', () => setSoloModal(false)],
         ['practiceModal', () => setPractice(false)],
       ];
       const open = close.find(([id]) => !$(id).hidden);
@@ -92,6 +94,7 @@ export function init() {
       } else if (e.key === 'Escape') closeSync();
       return;
     }
+    if (!$('soloModal').hidden) return;
     if (!$('progressModal').hidden) {
       if (e.key === 'Escape' || e.key.toLowerCase() === 'p') setProgress(false);
       return;
@@ -116,6 +119,7 @@ export function init() {
       n: addNoteHere,
       p: () => setProgress(true),
       w: () => setWait(!waitOn()),
+      r: () => toggleSolo(),
       u: () => setTuner(true),
       t: () => {
         if (!hasStudioBank) return;

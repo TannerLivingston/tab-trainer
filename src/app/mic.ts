@@ -14,6 +14,7 @@ import { chordSpans, spellPc } from './fretboardAids';
 import { fretNotes } from './fretboardPanel';
 import { echoGame, fretboard, listener, midiIn, practiceLog, targetGame, waitMode } from './parts';
 import { setSource } from './recording';
+import { soloOn } from './solo';
 
 export let waitMuted: { track: number; wasMuted: boolean } | null = null;
 
@@ -48,7 +49,7 @@ function micErrorMessage(err: unknown) {
 export const waitOn = () => waitMode.active || targetGame.active || echoGame.active;
 
 export function releaseMic() {
-  if (!waitOn() && !drillOn() && !changesOn() && $('tunerModal').hidden) listener.stop();
+  if (!waitOn() && !drillOn() && !changesOn() && !soloOn() && $('tunerModal').hidden) listener.stop();
 }
 
 function muteForWait(on: boolean) {
@@ -138,7 +139,7 @@ export async function setWait(on: boolean) {
     echoGame.stop();
     waitMode.stop();
     muteForWait(false);
-    midiIn.stop();
+    if (!soloOn()) midiIn.stop();
     releaseMic();
   }
   app.classList.toggle('wait-on', on);

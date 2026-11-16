@@ -23,6 +23,7 @@ import { applyLimit } from './fretboardAids';
 import { setLoopBars, setLooping } from './loops';
 import { isTargetNote, onTargetResult, renderTargetStatus, renderTuner, renderWaitHearing, renderWaitStatus, showHeard, waitOn } from './mic';
 import { sectionAt } from './sections';
+import { soloMidi, soloPitch } from './solo';
 import { persistSong } from './song';
 import { selectTrack } from './tracks';
 import { seekToBar } from './transport';
@@ -104,7 +105,8 @@ export const echoGame = new EchoGame({
   onChange: () => renderEchoStatus(),
 });
 
-export const midiIn = new MidiInput((midi) => {
+export const midiIn = new MidiInput((midi, _velocity, channel) => {
+  soloMidi(midi, channel);
   drillMidi(midi);
   changesMidi(midi);
   waitMode.onMidiNote(midi);
@@ -114,6 +116,7 @@ export const midiIn = new MidiInput((midi) => {
 });
 
 export const listener = new PitchListener((r) => {
+  soloPitch(r);
   drillPitch(r);
   changesPitch(r);
   waitMode.onPitch(r);

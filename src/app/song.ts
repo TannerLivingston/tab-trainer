@@ -11,6 +11,7 @@ import { expectScale, setupFretboard } from './fretboardPanel';
 import { engraving } from './library';
 import { clearLoop, renderSavedLoops, setLoopBars, setLooping } from './loops';
 import { refreshTargets, setWait, waitOn } from './mic';
+import { setSoloModal, soloOn, stopSolo } from './solo';
 import { barNotes, overview, practiceLog, scaleControls } from './parts';
 import { setOriginalTempo, setSpeed, updatePitchUi } from './practice';
 import { setProgress } from './progress';
@@ -251,6 +252,8 @@ export function init() {
     }
 
     if (waitOn()) setWait(false);
+    if (soloOn()) stopSolo(false);
+    if (!$('soloModal').hidden) setSoloModal(false);
     if (!$('syncModal').hidden) closeSync();
     if (!$('progressModal').hidden) setProgress(false);
     state.original = captureOriginal(score);

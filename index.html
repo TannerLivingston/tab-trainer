@@ -398,6 +398,10 @@
               <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>
               <span>Wait</span>
             </button>
+            <button class="toggle" id="soloBtn" title="Record a solo over the music, then see a review of what you played (R)">
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="3.5" class="fill" /></svg>
+              <span id="soloLabel">Solo</span>
+            </button>
             <button class="toggle" id="chordsBtn" title="Chord sheet (K)">
               <svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="1.5" /><path d="M9.5 3v18M14.5 3v18M5 8h14M5 13h14" /><circle cx="9.5" cy="10.5" r="1.4" class="fill" /><circle cx="14.5" cy="15.5" r="1.4" class="fill" /></svg>
               <span>Chords</span>
@@ -540,6 +544,14 @@
       </div>
     </div>
 
+    <div class="modal" id="soloModal" hidden>
+      <div class="modal-card wide solo-card">
+        <div class="modal-head"><h2>Your solo <span class="modal-sub" id="soloSub"></span></h2><button class="icon-btn" id="soloClose" title="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg></button></div>
+        <div id="soloBody"></div>
+        <div class="solo-actions"><button class="btn primary" id="soloAgain">Record another take</button></div>
+      </div>
+    </div>
+
     <div class="modal" id="soundModal" hidden>
       <div class="modal-card">
         <div class="modal-head"><h2>Sound check</h2><button class="icon-btn" id="soundClose" title="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg></button></div>
@@ -590,6 +602,7 @@
               <dt><kbd>C</kbd></dt><dd>Count-in</dd>
               <dt><kbd>T</kbd></dt><dd>Tone: Studio / Basic MIDI</dd>
               <dt><kbd>W</kbd></dt><dd>Wait mode (microphone)</dd>
+              <dt><kbd>R</kbd></dt><dd>Record a solo, then review it</dd>
               <dt><kbd>U</kbd></dt><dd>Tuner</dd>
             </dl>
           </div>

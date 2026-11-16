@@ -1,3 +1,4 @@
+import type { SoloSummary } from './solo';
 import { storageFrozen } from './storage';
 // Practice log: minutes played per day (per song), and every completed loop pass with its speed,
 // so the Progress view can show time spent and how fast each passage has become.
@@ -24,6 +25,13 @@ const ECHO_KEY = 'woodshed.echoes';
 /** chord pair ("C ↔ G") → date → one-minute rounds played, the most changes in one, and changes in all of them. */
 export type ChangesLog = Record<string, Record<string, { rounds: number; best: number; total: number }>>;
 const CHANGES_KEY = 'woodshed.changes';
+/** date → solo takes reviewed, notes played, notes in the scale, strong-beat notes and how many were chord tones (all songs). */
+export type SoloLog = Record<string, { takes: number; notes: number; inScale: number; strong: number; strongTones: number }>;
+const SOLO_KEY = 'woodshed.solos';
+/** The last few solo reviews for one song or exercise, newest first. */
+const soloKey = (song: string) => `woodshed.solos.${song}`;
+/** Solo reviews kept per song or exercise. */
+export const SOLO_KEEP = 5;
 /** The practice time of one-minute changes is logged under this key, like a song's. */
 export const CHANGES_SONG = 'practice:changes';
 
@@ -139,6 +147,38 @@ export class PracticeLog {
     write(ECHO_KEY, log);
   }
 
+  /**
+   * A solo take, reviewed (roadmap #14): kept with the song's last few reviews, and added to the
+   * day's totals across all songs.
+   */
+  recordSolo(review: SoloSummary) {
+    const log = read<SoloLog>(SOLO_KEY, {});
+    const day = (log[dayKey(new Date(review.at))] ??= { takes: 0, notes: 0, inScale: 0, strong: 0, strongTones: 0 });
+    day.takes++;
+    day.notes += review.notes;
+    day.inScale += review.inScale;
+    day.strong += review.strong;
+    day.strongTones += review.strongTones;
+    write(SOLO_KEY, log);
+    if (!this.song) return;
+    write(soloKey(this.song), [review, ...PracticeLog.soloReviews(this.song)].slice(0, SOLO_KEEP));
+  }
+
+  /** Solo reviews by day, across all songs. */
+  static solos(): SoloLog {
+    return read<SoloLog>(SOLO_KEY, {});
+  }
+
+  /** A song's (or exercise's) last few solo reviews, newest first. */
+  static soloReviews(songKey: string): SoloSummary[] {
+    try {
+      const v = JSON.parse(localStorage.getItem(soloKey(songKey)) ?? '[]');
+      return Array.isArray(v) ? v : [];
+    } catch {
+      return [];
+    }
+  }
+
   /** Call and response results by day. */
   static echoes(): EchoLog {
     return read<EchoLog>(ECHO_KEY, {});
@@ -214,6 +254,7 @@ export class PracticeLog {
       ${targetTable(PracticeLog.targets(this.song))}
       ${drillTable(PracticeLog.drills())}
       ${echoTable(PracticeLog.echoes())}
+      ${soloTable(PracticeLog.solos())}
       ${changesSection(PracticeLog.changes())}`;
 
     // --- Chart 1: minutes per day, this song stacked under other songs.
@@ -281,6 +322,18 @@ function echoTable(log: EchoLog) {
     return `<tr><td>${shortDate(d)}</td><td>${r.echoed} of ${r.rounds}</td><td>${r.notes} of ${r.of}</td><td>${r.wrong}</td><td>${pct}%</td></tr>`;
   });
   return `<section class="pg-table-wrap"><h4>Call and response</h4><table class="pg-table" id="pgEchoes"><thead><tr><th>Day</th><th>Echoed</th><th>Notes in order</th><th>Wrong notes</th><th>Accuracy</th></tr></thead><tbody>${rows.join('')}</tbody></table></section>`;
+}
+
+/** Solo reviews, last two weeks, newest first (nothing until a take has been reviewed). */
+function soloTable(log: SoloLog) {
+  const days = Object.keys(log).sort().reverse().slice(0, 14);
+  if (!days.length) return '';
+  const share = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : '–');
+  const rows = days.map((d) => {
+    const r = log[d];
+    return `<tr><td>${shortDate(d)}</td><td>${r.takes}</td><td>${r.notes}</td><td>${share(r.inScale, r.notes)}</td><td>${share(r.strongTones, r.strong)}</td></tr>`;
+  });
+  return `<section class="pg-table-wrap"><h4>Solo reviews</h4><table class="pg-table" id="pgSolos"><thead><tr><th>Day</th><th>Takes</th><th>Notes</th><th>In the scale</th><th>Strong beats on chord tones</th></tr></thead><tbody>${rows.join('')}</tbody></table></section>`;
 }
 
 /** Pairs most played first. */

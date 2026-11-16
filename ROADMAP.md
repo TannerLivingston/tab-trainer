@@ -66,13 +66,10 @@ The only new thing on screen is a **Practice** entry in the Songs list that open
     - **`src/practice/lead.ts`**: a lead part over a band, shared by both types: `BACKING_CHORDS`, `backingNumerals(scale, chords)` (minor scales on i / i–iv, Mixolydian and blues on I7, a 12-bar blues in the major key of the root), `backingLength`, `withBacking(lead, { root, scale, chords, style, tempo, leadName })` (reuses the progression exercise's band; chord names only where the chord changes).
     - **`src/practice/lickExercise.ts`**: type id `licks`; `LeadSettings` and `leadFields()`, `chordsField()`, `normalizeLead`, `shapeOf`, `fitShape` (a scale-workout position without the whole neck), `placedLicks(s)`. `positionOptions` and `parsePosition` are now exported from `scaleWorkout.ts`. `NoteSpec` gained `fx` (alphaTex note effects like `h`, `sl`, `v`, `b (0 4)`).
     - To add a lick: append to `LICKS`; `tests/licks.test.ts` checks it parses, has one note per rhythm event, stays in its scale (outside notes only as hammer/slide approaches), fits every shape in every key and writes full bars.
-14. **Review your solo.** Record yourself over a backing track. Single-note pitch tracking (`yin` in `src/pitch.ts`) works well for lead lines. Afterwards, show:
-    - a fretboard heatmap of where you played
-    - the share of notes that were in the scale
-    - the share that were chord tones on strong beats
-    - the notes you never touched
-
-    For example: "90% of your notes were in box 1."
+14. **Review your solo.** ✅ Done: *Solo* on the transport (`R`) records over the music through the mic or MIDI (`prefs.waitInput`, like wait mode) and starts playback; `R` again pauses and opens the review dialog (`#soloModal`): notes, % in the scale, % chord tones on strong beats, scale notes never played, one or two observations, and a heatmap (positions estimated from pitch, said in the UI). Judged against the fretboard's scale, else the exercise's, else the key's major / natural minor.
+    - **`src/solo.ts`** (pure, tested in `tests/solo.test.ts`): `SoloRecorder` (`onPitch(reading, tick)`: a clear note held `STABLE_FRAMES`, stamped with the tick it started, again after silence or a re-pick; `onMidiNote(midi, tick, channel)`; `take(tuning)` keeps strings when a MIDI guitar uses one channel per string). `strongBeats(bars)` (beat 1, plus the middle beat of 4+ beat bars; compound meters in dotted quarters), `strongBeatAt` (`STRONG_EARLY` 240 / `STRONG_LATE` 360 ticks). `estimatePositions(notes, tuning, { shapes, prefer })` (Viterbi with a four-fret hand window, leaning to the scale's shapes, box 1 and the shape on show). `alignNotes`, `soloStats`, `observations`, `reviewSolo`, `summarize` → `SoloSummary`.
+    - App: `src/app/solo.ts` (`toggleSolo`, `soloPitch`, `soloMidi`, `stopSolo`, `setSoloModal`). `practiceLog.recordSolo(summary)`; `PracticeLog.soloReviews(songKey)` → the last `SOLO_KEEP` (5) summaries, newest first; `PracticeLog.solos()` → date → `{ takes, notes, inScale, strong, strongTones }`, shown in Progress (`#pgSolos`). **The daily routine (#15) can surface these summaries.** `MidiInput` now passes the channel.
+    - e2e: `tests/e2e/solo-review.mjs` (an oscillator mic plays C D E F♯ | A E D C over C | F: 8 notes, 88%, 75%, G unused, box 1; a second take is kept; axe on the dialog).
 
 ## 4. Routine
 

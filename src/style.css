@@ -731,6 +731,29 @@ input[type='range']::-moz-range-thumb { width: 12px; height: 12px; border-radius
 .pg-table td:nth-child(n+2) { font-family: var(--mono); font-size: 12px; }
 @media (max-width: 700px) { .pg-tiles { grid-template-columns: repeat(2, 1fr); } }
 
+/* Review your solo (roadmap #14): the record button and the review dialog. */
+.toggle.rec { color: var(--red); border-color: var(--red); background: color-mix(in srgb, var(--red) 12%, transparent); }
+.toggle.rec svg .fill { animation: rec-blink 1.2s ease-in-out infinite; }
+@keyframes rec-blink { 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .toggle.rec svg .fill { animation: none; } }
+.solo-take { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+.solo-take .select { max-width: 280px; }
+.solo-tiles .pg-tile b { font-size: 18px; overflow-wrap: anywhere; }
+.solo-tiles .pg-tile small { font-size: 11px; color: var(--dim); }
+.solo-obs { margin: 0 0 12px; padding: 0 0 0 18px; display: flex; flex-direction: column; gap: 4px; font-size: 13.5px; line-height: 1.45; }
+.solo-heat { margin: 0; }
+.solo-heat figcaption { font-size: 12px; color: var(--muted); margin-top: 6px; line-height: 1.45; }
+.solo-heat figcaption b { color: var(--text); font-weight: 600; }
+.modal svg.solo-svg { width: 100%; height: auto; display: block; margin: 0 auto; stroke: none; fill: none; stroke-width: 1; background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; }
+.solo-svg .sh-string { stroke: var(--line-2); stroke-width: 1.2; }
+.solo-svg .sh-fret { stroke: var(--line); stroke-width: 1.4; }
+.solo-svg .sh-nut { stroke: var(--muted); stroke-width: 4; }
+.solo-svg .sh-num, .solo-svg .sh-name { fill: var(--dim); font: 500 10px Inter, sans-serif; text-anchor: middle; }
+.solo-svg .sh-halo { fill: var(--accent); }
+.solo-svg .sh-dot { fill: var(--accent); stroke: var(--panel); stroke-width: 1.5; }
+.solo-svg .sh-spot text { fill: var(--accent-ink); font: 700 9px var(--mono); text-anchor: middle; }
+.solo-actions { display: flex; justify-content: flex-end; margin-top: 14px; }
+
 .select {
   max-width: 170px; height: 28px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px;
   padding: 0 8px; font: 500 12px Inter, sans-serif; cursor: pointer;

@@ -5,7 +5,8 @@ export class MidiInput {
   private access: MIDIAccess | null = null;
   running = false;
 
-  constructor(private onNote: (midi: number, velocity: number) => void) {}
+  /** `channel` is 0–15; a guitar synth in mono mode sends each string on its own channel. */
+  constructor(private onNote: (midi: number, velocity: number, channel: number) => void) {}
 
   static get supported() {
     return typeof navigator !== 'undefined' && 'requestMIDIAccess' in navigator;
@@ -39,7 +40,7 @@ export class MidiInput {
         const d = e.data;
         if (!d || d.length < 3) return;
         // Note-on with a velocity (a note-on with velocity 0 is a note-off).
-        if ((d[0] & 0xf0) === 0x90 && d[2] > 0) this.onNote(d[1], d[2]);
+        if ((d[0] & 0xf0) === 0x90 && d[2] > 0) this.onNote(d[1], d[2], d[0] & 0x0f);
       };
     });
   }
