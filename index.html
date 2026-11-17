@@ -306,7 +306,6 @@
         <div class="fretboard-head">
           <span class="fb-title">Fretboard</span>
           <span class="fb-track" id="fbTrack"></span>
-          <button class="link-btn fb-tuner" id="fbTunerBtn" title="Tune up with the microphone (U)">Tuner</button>
           <button class="chip-toggle" id="drillBtn" aria-pressed="false" title="Find the note: the app asks for a note (every G, every ♭3 in a box, the 5th of A) and listens for you to play it">Find the note</button>
           <span class="fb-scale-ctl">
             <select class="select mini" id="scaleRoot" aria-label="Scale root" title="Show a scale on the neck; Auto follows the key of the passage you're in"></select>
@@ -466,7 +465,7 @@
 
     <div class="modal" id="syncModal" hidden>
       <div class="modal-card">
-        <div class="modal-head"><h2>Sync your recording <span class="modal-sub" id="syncName"></span></h2><button class="icon-btn" id="syncClose"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg></button></div>
+        <div class="modal-head"><h2>Sync your recording <span class="modal-sub" id="syncName"></span></h2><button class="icon-btn" id="syncClose" title="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg></button></div>
         <ol class="sync-steps">
           <li>
             <b>Find it automatically.</b> Listens to the recording and lines the tab up with it, following the band if it speeds up or slows down. Works best when the recording plays what the tab says.
@@ -503,9 +502,9 @@
 
     <div class="modal" id="practiceModal" hidden>
       <div class="modal-card wide practice-card">
-        <div class="modal-head"><h2>Practice</h2><button class="icon-btn" id="practiceClose" title="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg></button></div>
+        <div class="modal-head"><h2>Exercises</h2><button class="icon-btn" id="practiceClose" title="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg></button></div>
         <div class="rt-entry" id="pxRoutine"></div>
-        <p class="sc-intro">The app writes the exercise as a song, so looping, the speed trainer, wait mode, the fretboard and the chord sheet all work on it. Or <button class="link-btn inline" id="pxScales">explore scales on the fretboard</button>.</p>
+        <p class="sc-intro">Each exercise opens as a song, so you can loop it, slow it down, and use wait mode, the fretboard and the chord sheet on it.</p>
         <div class="px-form" id="pxForm">
           <div class="px-fields" id="pxFields"></div>
           <section class="px-key" id="pxKey" aria-labelledby="pxKeyTitle">
@@ -540,7 +539,7 @@
               <span class="cm-best" id="cmBest"></span>
             </div>
             <p class="cm-status" id="cmStatus" role="status"></p>
-            <p class="cm-tip">Strum every string of each chord cleanly and let it ring for a moment. The microphone checks the chord as a whole, which is approximate: a muffled string or a half strum may not count, and it can't tell chords that share most of their notes. A MIDI guitar is exact. Headphones aren't needed: nothing plays while you count.</p>
+            <p class="cm-tip">Strum every string cleanly and let each chord ring for a moment. The microphone hears the chord as a whole, so a muffled string may not count and chords that share most of their notes are hard to tell apart; a MIDI guitar is exact. Nothing plays while you count.</p>
             <div class="cm-recent" id="cmRecent"></div>
           </section>
           <div class="px-foot">
@@ -553,7 +552,7 @@
 
     <div class="modal" id="tunerModal" hidden>
       <div class="modal-card tuner-card">
-        <div class="modal-head"><h2>Tuner <span class="modal-sub" id="tunerTuning"></span></h2><button class="icon-btn" id="tunerClose"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg></button></div>
+        <div class="modal-head"><h2>Tuner <span class="modal-sub" id="tunerTuning"></span></h2><button class="icon-btn" id="tunerClose" title="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg></button></div>
         <div class="tuner-dial">
           <svg viewBox="0 0 300 160" class="tuner-svg">
             <path d="M30 150 A120 120 0 0 1 270 150" class="td-arc" />
@@ -622,7 +621,7 @@
     </div>
     <div class="modal" id="helpModal" hidden>
       <div class="modal-card">
-        <div class="modal-head"><h2>Keyboard shortcuts</h2><button class="icon-btn" id="helpClose"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg></button></div>
+        <div class="modal-head"><h2>Keyboard shortcuts</h2><button class="icon-btn" id="helpClose" title="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg></button></div>
         <div class="help-grid">
           <div>
             <h4>Playback</h4>

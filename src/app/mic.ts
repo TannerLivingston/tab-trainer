@@ -300,8 +300,6 @@ export function init() {
 
   $('tunerMenuBtn').onclick = () => setTuner(true);
 
-  $('fbTunerBtn').onclick = () => setTuner(true);
-
   $('tunerClose').onclick = () => setTuner(false);
 
   $('tunerModal').onclick = (e) => e.target === $('tunerModal') && setTuner(false);

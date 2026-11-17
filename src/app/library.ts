@@ -67,12 +67,12 @@ function addSearch(host: HTMLElement) {
   requestAnimationFrame(() => box.focus());
 }
 
-/** The Practice entry: opens the dialog that writes exercises and backing tracks. */
+/** The Exercises entry: opens the dialog that writes exercises and backing tracks as songs. */
 function practiceItem() {
   const b = document.createElement('button');
   b.className = 'menu-item lib-item practice-item';
-  b.innerHTML = `<span class="ext">${ICONS.note}</span><span class="mi-text"><span class="mi-name">Practice…</span><span class="mi-sub">Chords in a key, progressions, backing tracks, scales, licks, call and response</span></span>`;
-  b.dataset.search = 'practice exercise chords progression backing track scale workout licks call and response improv';
+  b.innerHTML = `<span class="ext">${ICONS.note}</span><span class="mi-text"><span class="mi-name">Exercises…</span><span class="mi-sub">Backing tracks, scales, licks, a daily routine</span></span>`;
+  b.dataset.search = 'practice exercises chords progression backing track scale workout licks call and response one-minute changes improv routine';
   b.onclick = () => {
     closePopups();
     setPractice(true);
@@ -85,7 +85,7 @@ export async function renderLibrary() {
   const recent = await listRecent();
   host.replaceChildren();
   host.insertAdjacentHTML('beforeend', '<div class="menu-label">Practice</div>');
-  host.append(practiceItem());
+  host.append(practiceItem(), scalesItem());
   if (recent.length) {
     host.insertAdjacentHTML('beforeend', '<div class="menu-label">Recent</div>');
     for (const r of recent) host.append(libraryItem(r.name, () => loadBytes(r.bytes, r.name), relTime(r.openedAt)));
@@ -112,6 +112,7 @@ function relTime(t: number) {
 function scalesItem() {
   const b = document.createElement('button');
   b.className = 'menu-item lib-item scales-item';
+  b.dataset.search = 'fretboard scales pentatonic caged shapes find the note';
   b.innerHTML = `<span class="ext">${ICONS.guitar}</span><span class="mi-text"><span class="mi-name">Fretboard and scales</span><span class="mi-sub">Pentatonic boxes, CAGED shapes, find the note</span></span>`;
   b.onclick = () => {
     closePopups();

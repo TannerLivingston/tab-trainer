@@ -452,7 +452,8 @@ function showTip(host: HTMLElement, tip: HTMLElement, svg: SVGSVGElement, xView:
 }
 
 function timeChart(host: HTMLElement, rows: { d: string; mine: number; other: number }[]) {
-  const max = niceMax(Math.max(...rows.map((r) => r.mine + r.other), 1));
+  // At least 4 minutes high, so the axis reads 0 1 2 3 4m rather than rounding quarters of a minute.
+  const max = niceMax(Math.max(...rows.map((r) => r.mine + r.other), 4));
   const { svg, tip, W, pad, y } = frame(host, max, (v) => `${Math.round(v)}m`);
   const slot = (W - pad.l - pad.r) / rows.length;
   const bw = Math.min(26, slot - 6);

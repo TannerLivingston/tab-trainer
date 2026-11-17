@@ -73,7 +73,7 @@ function renderButton() {
 export async function startSolo() {
   if (recorder) return;
   if (!api.score) {
-    toast('Open a song or a backing track first (Songs → Practice…), then record a solo over it.', { ms: 5000 });
+    toast('Open a song or a backing track first (Songs → Exercises…), then record a solo over it.', { ms: 5000 });
     return;
   }
   if (drillOn()) await setDrill(false);

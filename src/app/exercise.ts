@@ -10,7 +10,6 @@ import { toast } from '../toast';
 import { audition, chordCard, restoreFocus, strum } from './chordCards';
 import { $, api, closePopups, persistPrefs, prefs, segmented, segmentedMark } from './ctx';
 import { renderChanges, stopChanges } from './changes';
-import { openScales } from './fretboardPanel';
 import { loadScore } from './library';
 import { renderRoutineEntries } from './routine';
 
@@ -239,10 +238,6 @@ export function init() {
     draft = null;
   };
   $('pxCreate').onclick = create;
-  $('pxScales').onclick = () => {
-    setPractice(false);
-    openScales();
-  };
   // Enter in a text or number field creates it too (a <form> would, but forms can be blocked in embeds).
   $('pxForm').addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') {

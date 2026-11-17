@@ -17,7 +17,7 @@ const check = (ok, what) => {
   console.log(`${ok ? 'OK  ' : 'FAIL'} ${what}`);
 };
 
-// Songs → Practice… opens the dialog with focus inside it.
+// Songs → Exercises… opens the dialog with focus inside it.
 await page.click('#libraryBtn');
 await page.click('#libraryMenu .practice-item');
 await page.waitForSelector('#practiceModal:not([hidden])');

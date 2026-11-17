@@ -1,6 +1,6 @@
-// Daily routine: start it from the Practice dialog, let the first step's time run out (it moves on
+// Daily routine: start it from the Exercises dialog, let the first step's time run out (it moves on
 // by itself), pick it up again after a reload, skip a step, move on from one-minute changes inside
-// the Practice dialog, swap the improv step and finish with the summary. Checks the time reaches
+// the Exercises dialog, swap the improv step and finish with the summary. Checks the time reaches
 // the practice log and the goal ring, and runs axe-core on the panel and the dialogs, dark and light
 // (needs the dev server on :5180; `npm run test:e2e` starts one).
 //   node tests/e2e/routine.mjs
@@ -31,10 +31,10 @@ await page.click('#libraryBtn');
 await page.click('#libraryMenu .practice-item');
 await page.waitForSelector('#practiceModal:not([hidden])');
 const entry = await page.textContent('#pxRoutine');
-check(/Today's routine in [A-G][♭♯]? (major|minor) · 4 steps, 20 min/.test(entry), `the Practice dialog offers it: “${entry.trim()}”`);
+check(/Today's routine in [A-G][♭♯]? (major|minor) · 4 steps, 20 min/.test(entry), `the Exercises dialog offers it: “${entry.trim()}”`);
 await page.waitForTimeout(400); // the dialog's fade-in
 const dv = await axe('#practiceModal');
-check(dv.length === 0, `axe-core: ${dv.length ? dv.join(', ') : 'no violations'} in the Practice dialog with the routine line`);
+check(dv.length === 0, `axe-core: ${dv.length ? dv.join(', ') : 'no violations'} in the Exercises dialog with the routine line`);
 await page.click('#pxRoutine button');
 await page.waitForSelector('#routinePanel:not([hidden])');
 check(await page.waitForFunction(() => document.activeElement.id === 'rtStart', null, { timeout: 2000 }).then(() => true, () => false), 'the panel opens with focus on Start');
@@ -92,11 +92,11 @@ await page.evaluate(() => {
   localStorage.setItem('woodshed.drills', JSON.stringify(log));
 });
 
-// Skip to one-minute changes: it runs in the Practice dialog, which can move on by itself.
+// Skip to one-minute changes: it runs in the Exercises dialog, which can move on by itself.
 await page.click('#rtSkip');
 await page.waitForSelector('#practiceModal:not([hidden]) #pxChanges:not([hidden])');
 check(/One minute: \S+ ↔ \S+/.test(await page.textContent('#cmTitle')), `skipping opens one-minute changes on the key's chords: “${await page.textContent('#cmTitle')}”`);
-check((await page.textContent('#pxRoutine button')) === 'Next step', 'the Practice dialog shows the step with a Next button');
+check((await page.textContent('#pxRoutine button')) === 'Next step', 'the Exercises dialog shows the step with a Next button');
 check((await page.textContent('#rtSteps .rt-skipped .rt-mark')) === '–', 'the skipped step is marked');
 const drillResult = await page.textContent('#rtSteps .rt-skipped .rt-detail');
 check(drillResult === '2 of 3 answered, 75% accuracy', `its result comes from the practice log: “${drillResult}”`);
