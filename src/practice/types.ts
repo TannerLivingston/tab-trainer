@@ -1,7 +1,7 @@
 // The shape of an exercise type, and fields several types share (key, tempo). See ./index.
 import type { ChordSymbol, KeyRef } from '../numerals';
 import type { VoicingStyle } from './voicings';
-import { keyName } from '../scales';
+import { keyName, spell } from '../scales';
 import type { SongSpec } from './song';
 
 /** Settings are flat and simple, so they can go in a link and make up the exercise's identity. */
@@ -14,11 +14,14 @@ export interface FieldOption {
   group?: string;
 }
 
-/** One control in the Practice dialog. */
+/** One control in the Exercises dialog. A button's `set` runs when it's pressed (its value is ''). */
 export interface Field<S extends Settings> {
   id: string;
   label: string;
-  kind: 'select' | 'text' | 'number';
+  kind: 'select' | 'text' | 'number' | 'button';
+  /** A button's tooltip, and what to say once it's pressed. */
+  title?: string;
+  pressed?: string;
   /** A select's choices; a function when they depend on the other settings (a scale's shapes). */
   options?: FieldOption[] | ((s: S) => FieldOption[]);
   min?: number;
@@ -78,7 +81,9 @@ export interface ExerciseType<S extends Settings = Settings> {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Shared fields, for exercise types whose settings have `key` (tonic pitch class), `mode` and `tempo`.
+// Shared fields. Every exercise names where it is the same way:
+// - `keyField` ("Key: G major"): exercises in a key, with `key` (tonic pitch class) and `mode`;
+// - `rootField` ("Root: A"): exercises on a scale, where the scale already says major or minor.
 
 type Keyed = Settings & { key: number; mode: 'major' | 'minor' };
 
@@ -98,11 +103,56 @@ export function keyField<S extends Keyed>(): Field<S> {
     options: KEY_OPTIONS,
     get: (s) => `${s.key}:${s.mode}`,
     set: (s, v) => {
-      const [tonic, mode] = v.split(':');
-      return { ...s, key: Number(tonic), mode: mode === 'minor' ? 'minor' : 'major' };
+      const k = readKey(v, s.mode, { tonic: s.key, mode: s.mode }, true);
+      return { ...s, key: k.tonic, mode: k.mode };
     },
   };
 }
+
+/** The root of a scale, spelled the way the scale's family spells it (A, B♭, F♯). */
+export function rootField<S extends Settings & { root: number }>(family: (s: S) => 'major' | 'minor'): Field<S> {
+  return {
+    id: 'root',
+    label: 'Root',
+    kind: 'select',
+    options: (s) => Array.from({ length: 12 }, (_, pc) => ({ value: String(pc), label: spell(pc, pc, family(s)) })),
+    get: (s) => String(s.root),
+    set: (s, v) => ({ ...s, root: readPc(v, s.root) }),
+  };
+}
+
+const LETTER_PCS: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+
+/** A pitch class from a number (0–11) or a note name ("A", "Bb", "F♯"); else the fallback. */
+export function readPc(v: unknown, fallback: number): number {
+  const text = String(v ?? '').trim();
+  const name = /^([A-Ga-g])([b#♭♯]?)$/.exec(text);
+  if (name) return (LETTER_PCS[name[1].toUpperCase()] + (/[#♯]/.test(name[2]) ? 1 : name[2] ? 11 : 0)) % 12;
+  return intIn(text, 0, 11, fallback);
+}
+
+/**
+ * A key, however it was written: the Key field's "9:minor", "A minor", "Am", "B♭ major", or a
+ * tonic (number or name) with the mode given apart, as settings and older links have it. With
+ * `strict`, a mode written in the key wins over `mode`; otherwise the separate `mode` does.
+ */
+export function readKey(key: unknown, mode: unknown, fallback: KeyRef, strict = false): KeyRef {
+  const text = String(key ?? '').trim();
+  const separate = mode === 'major' || mode === 'minor' ? mode : null;
+  const m = /^([A-Ga-g][b#♭♯]?|\d+)\s*:?\s*(major|minor|maj|min|m)?$/i.exec(text);
+  if (!m) return { tonic: intIn(text, 0, 11, fallback.tonic), mode: separate ?? fallback.mode };
+  const written = m[2] ? (/^(m|min|minor)$/i.test(m[2]) && m[2] !== 'M' ? 'minor' : 'major') : null;
+  return { tonic: readPc(m[1], fallback.tonic), mode: (strict ? (written ?? separate) : (separate ?? written)) ?? fallback.mode };
+}
+
+/** `key` and `mode` for settings read from storage or a link (see `readKey`). */
+export function normalizeKey(raw: Record<string, unknown>, defaults: KeyRef): { key: number; mode: 'major' | 'minor' } {
+  const k = readKey(raw.key, raw.mode, defaults);
+  return { key: k.tonic, mode: k.mode };
+}
+
+/** A scale's root for settings read from storage or a link: `root`, or `key` as the chord exercises write it. */
+export const normalizeRoot = (raw: Record<string, unknown>, fallback: number) => readPc(raw.root ?? raw.key, fallback);
 
 export function tempoField<S extends Settings & { tempo: number }>(): Field<S> {
   return { id: 'tempo', label: 'Tempo (bpm)', kind: 'number', min: TEMPO.min, max: TEMPO.max, get: (s) => String(s.tempo), set: (s, v) => ({ ...s, tempo: Number(v) }) };

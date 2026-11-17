@@ -6,7 +6,7 @@ import type { SongState } from '../storage';
 import { noteName, tuningInfo } from '../tuning';
 import { setupChords, updateNumerals } from './chordSheet';
 import { $, api, app, type Beat, escapeHtml, prefs, state, trackColor } from './ctx';
-import { limitClick, refreshAids } from './fretboardAids';
+import { limitClick, refreshAids, setFbTools } from './fretboardAids';
 import { moveWaitMute, refreshTargets } from './mic';
 import { fretboard, scaleControls, waitMode } from './parts';
 import { updateRetabUi } from './retabUi';
@@ -77,6 +77,7 @@ export function openScales() {
     // A first scale to look at: A minor pentatonic, box 1.
     scaleControls.choose({ root: 9, type: 'minorPent', pos: 0, system: 'box' });
   }
+  setFbTools(true);
   $('fretboardPanel').scrollIntoView({ block: 'nearest' });
   $<HTMLSelectElement>('scaleRoot').focus();
 }

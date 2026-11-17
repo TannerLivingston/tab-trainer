@@ -104,6 +104,28 @@ await page.keyboard.press('w');
 await page.keyboard.press('p');
 await page.waitForSelector('#pgTargets');
 check((await page.locator('#pgTargets tbody tr').count()) === 2, 'Progress shows a row per game played today');
+await page.keyboard.press('Escape');
+
+// The Target notes exercise, from the Exercises dialog: the same backing, opened with the game on.
+// Its own "Land on" setting counts, not the Display menu's (still on 3rds from above), so C hits.
+await page.click('#libraryBtn');
+await page.evaluate(() => document.querySelector('#libraryMenu .practice-item').click());
+await page.waitForSelector('#practiceModal:not([hidden])');
+await page.selectOption('#px-type', 'targets');
+check((await page.inputValue('#px-aim')) === 'tones', 'Target notes is listed, aiming at any chord tone');
+await page.selectOption('#px-key', '0:major');
+await page.fill('#px-progression', 'I–IV');
+await page.selectOption('#px-barsPerChord', '1');
+await page.fill('#px-tempo', '160');
+await page.dispatchEvent('#px-tempo', 'change');
+await page.click('#pxCreate');
+await page.waitForFunction(() => /^Target notes: I–IV in C major/.test(api.score?.title ?? '') && api.isReadyForPlayback, null, { timeout: 60000 });
+await page.waitForSelector('#waitPill.show', { timeout: 10000 });
+check(await page.evaluate(() => document.getElementById('waitBtn').classList.contains('on')), 'the game is on as the exercise opens, without pressing W');
+const exercise = await playFor(8000);
+console.log(`Target notes exercise: ${exercise.hits} hit, ${exercise.misses} missed · “${exercise.text}”`);
+check(exercise.hits >= 3 && exercise.hits > exercise.misses * 3, 'the exercise’s own aim (chord tones) counts: C hits on C and F');
+check(exercise.stalls === 0, 'the band keeps playing');
 
 console.log(`${errors.length} page errors${errors.length ? `: ${errors.join(' | ')}` : ''}`);
 await browser.close();

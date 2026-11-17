@@ -669,7 +669,7 @@ input[type='range']::-moz-range-thumb { width: 12px; height: 12px; border-radius
 .chord-numeral { font: 600 11px var(--mono); color: var(--muted); min-height: 14px; white-space: nowrap; }
 .chord-card.current .chord-numeral { color: var(--text); }
 .chords-key { color: var(--muted); }
-.chord-count { position: absolute; top: 5px; right: 6px; font: 600 9px var(--mono); color: var(--dim); }
+.chord-count { position: absolute; top: 5px; right: 6px; font: 600 9px var(--mono); color: var(--muted); }
 .chord-card svg.chord-svg { width: 76px; height: auto; display: block; stroke: none; stroke-width: 1; fill: none; }
 .cd-fret { stroke: var(--dim); stroke-width: 1; }
 .cd-string { stroke: var(--muted); stroke-width: 1; }
@@ -1034,6 +1034,20 @@ input[type='range']:focus-visible { outline-offset: 4px; }
 .fb-sc.fb-root circle { fill: #5a3a1c; stroke: #f2a33a; stroke-width: 1.6; }
 .fb-sc.fb-root text { fill: #f6c27a; }
 @media (max-width: 700px) { .fb-scale-info { display: none; } .fb-legend { display: none; } }
+/* Scale, limits and Find the note: in the header on wide screens, folded behind one button on phones. */
+.fb-tools { display: contents; }
+.fb-tools-btn { display: none; align-items: center; gap: 2px; }
+.fb-tools-btn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .15s; }
+.fb-tools-btn[aria-expanded="true"] { color: var(--text); border-color: var(--accent); }
+.fb-tools-btn[aria-expanded="true"] svg { transform: rotate(180deg); }
+@media (max-width: 640px) {
+  .fretboard-head { gap: 4px 8px; }
+  .fretboard-head .fb-track { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+  .fb-tools-btn { display: inline-flex; flex: none; }
+  .fb-tools { display: none; }
+  .fretboard-panel.tools-open .fb-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; order: 10; flex-basis: 100%; padding: 6px 0 2px; }
+}
+@media (prefers-reduced-motion: reduce) { .fb-tools-btn svg { transition: none; } }
 /* Chord tones that follow the music, and limits that help */
 .fb-scale.fb-dim { opacity: .4; }
 .fb-ct, .fb-ctn, .fb-pick, .fb-mark, .fb-shade { pointer-events: none; }
@@ -1110,6 +1124,8 @@ input[type='range']:focus-visible { outline-offset: 4px; }
 .px-field.px-wide { grid-column: 1 / -1; }
 .px-field label { font-size: 11.5px; color: var(--muted); font-weight: 600; }
 .px-field .select { max-width: none; width: 100%; height: 32px; }
+.px-field-action { justify-content: flex-end; }
+.px-action { height: 32px; justify-content: center; }
 .px-input {
   height: 32px; width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px;
   padding: 0 10px; font: 500 13px var(--mono);

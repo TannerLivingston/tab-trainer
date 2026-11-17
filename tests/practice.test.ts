@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { nameChord } from '../src/chords';
 import { fromNumeral, numeralFor, parseChord, splitProgression, toNumeral, type KeyRef } from '../src/numerals';
 import { EXERCISE_TYPES, exerciseId, makeExercise, parseExerciseId } from '../src/practice';
-import { callPlan, callResponseExercise, type CallSettings, callRounds } from '../src/practice/callResponse';
+import { callPlan, callResponseExercise, type CallSettings, callRounds, nextSet } from '../src/practice/callResponse';
+import { targetNotesExercise, type TargetSettings } from '../src/practice/targetNotes';
+import { readKey, readPc } from '../src/practice/types';
 import { changePair, changesExercise, type ChangesSettings, chordOf } from '../src/practice/changes';
 import { lickExercise, type LickSettings, placedLicks } from '../src/practice/lickExercise';
 import { diatonicChords, PRESETS, progressionExercise, type ProgressionSettings } from '../src/practice/progression';
@@ -462,5 +464,106 @@ describe('call and response exercise', () => {
     const parsed = parseExerciseId('callResponse:bars=3&check=maybe&set=500&style=polka');
     expect(parsed?.settings).toMatchObject({ bars: 1, check: 'echo', set: 99, style: 'rock' });
     expect(EXERCISE_TYPES.map((t) => t.id)).toContain('callResponse');
+  });
+});
+
+describe('one Key field: key with mode, or the root of a scale', () => {
+  const C = { tonic: 0, mode: 'major' as const };
+
+  it('reads a key however it was written', () => {
+    expect(readKey('9:minor', 'major', C, true)).toEqual({ tonic: 9, mode: 'minor' });
+    expect(readKey('A minor', undefined, C)).toEqual({ tonic: 9, mode: 'minor' });
+    expect(readKey('Am', undefined, C)).toEqual({ tonic: 9, mode: 'minor' });
+    expect(readKey('B♭ major', undefined, C)).toEqual({ tonic: 10, mode: 'major' });
+    expect(readKey('F#', 'minor', C)).toEqual({ tonic: 6, mode: 'minor' });
+    expect(readKey('7', 'major', C)).toEqual({ tonic: 7, mode: 'major' });
+    expect(readKey(7.6, 'minor', C)).toEqual({ tonic: 8, mode: 'minor' });
+    // A separate mode (as settings keep it) wins, except in the Key field's own value.
+    expect(readKey('A minor', 'major', C)).toEqual({ tonic: 9, mode: 'major' });
+    expect(readKey('nonsense', 'banjo', C)).toEqual(C);
+    expect(readPc('Eb', 0)).toBe(3);
+    expect(readPc('12', 0)).toBe(11);
+    expect(readPc('', 4)).toBe(4);
+  });
+
+  it('labels it Key where the exercise picks a mode, Root where the scale implies one', () => {
+    const label = (t: { fields: { id: string; label: string }[] }, id: string) => t.fields.find((f) => f.id === id)?.label;
+    for (const t of [progressionExercise, changesExercise, targetNotesExercise]) expect(label(t, 'key')).toBe('Key');
+    for (const t of [scaleWorkout, lickExercise, callResponseExercise]) expect(label(t, 'root')).toBe('Root');
+    // The Key field shows the mode; the Root field spells the note for the scale.
+    const key = progressionExercise.fields.find((f) => f.id === 'key')!;
+    const opts = key.options as { value: string; label: string }[];
+    expect(opts.find((o) => o.value === key.get({ ...progressionExercise.defaults, key: 9, mode: 'minor' }))?.label).toBe('A minor');
+    expect(key.set(progressionExercise.defaults, '10:minor')).toMatchObject({ key: 10, mode: 'minor' });
+    const root = scaleWorkout.fields.find((f) => f.id === 'root')!;
+    const roots = (root.options as (s: ScaleWorkoutSettings) => { value: string; label: string }[])({ ...scaleWorkout.defaults, root: 10 });
+    expect(roots.find((o) => o.value === '10')?.label).toBe('B♭');
+  });
+
+  it('saved settings and exercise ids from before still load, as the same exercise', () => {
+    const old = [
+      `progression:${new URLSearchParams({ backing: 'rock', barsPerChord: '1', key: '9', mode: 'minor', progression: 'i–♭VII–♭VI–V', strum: 'eighths', tempo: '100', voicing: 'open' })}`,
+      `changes:${new URLSearchParams({ a: 'I', b: 'IV', key: '2', mode: 'major', tempo: '80', voicing: 'open' })}`,
+      `scales:${new URLSearchParams({ pattern: 'threes', position: 'box:2', root: '4', scale: 'minorPent', tempo: '80' })}`,
+      `licks:${new URLSearchParams({ backing: 'blues', chords: 'blues', lick: 'all', position: 'box:1', root: '9', scale: 'minorPent', tempo: '80' })}`,
+      `callResponse:${new URLSearchParams({ bars: '1', check: 'echo', chords: 'vamp', position: 'box:1', root: '9', scale: 'minorPent', set: '7', source: 'licks', style: 'rock', tempo: '90' })}`,
+    ];
+    for (const id of old) {
+      const p = parseExerciseId(id)!;
+      expect(exerciseId(p.type, p.settings)).toBe(id);
+    }
+  });
+
+  it('normalises keys written by name in links and older settings', () => {
+    expect(parseExerciseId(`progression:${new URLSearchParams({ key: 'A minor' })}`)!.settings).toMatchObject({ key: 9, mode: 'minor' });
+    expect(parseExerciseId(`changes:${new URLSearchParams({ key: 'Em' })}`)!.settings).toMatchObject({ key: 4, mode: 'minor' });
+    // A scale exercise written with the chord exercises' `key` takes it as its root.
+    expect(parseExerciseId('scales:key=D')!.settings).toMatchObject({ root: 2 });
+    expect(parseExerciseId('licks:key=7')!.settings).toMatchObject({ root: 7 });
+    expect(parseExerciseId('callResponse:root=F%23')!.settings).toMatchObject({ root: 6 });
+  });
+});
+
+describe('call and response: New phrases', () => {
+  it('is a button that moves to the next phrase set, keeping it in the id', () => {
+    const field = callResponseExercise.fields.find((f) => f.id === 'set')!;
+    expect(field.kind).toBe('button');
+    expect(field.label).toBe('New phrases');
+    const s = callResponseExercise.defaults;
+    const next = field.set(s, '');
+    expect(next.set).toBe(2);
+    expect(nextSet(99)).toBe(1);
+    expect(exerciseId(callResponseExercise as never, next)).toContain('set=2');
+  });
+});
+
+describe('target notes exercise', () => {
+  const makeT = (s: Partial<TargetSettings> = {}) => makeExercise(targetNotesExercise as never, { ...targetNotesExercise.defaults, ...s });
+
+  it('is listed with the other exercises', () => {
+    expect(EXERCISE_TYPES.find((t) => t.id === 'targets')?.label).toBe('Target notes');
+  });
+
+  it('writes the backing band of the progression exercise, chord names and all', () => {
+    const ex = makeT({ key: 0, progression: 'I–IV', barsPerChord: 1, backing: 'blues' });
+    expect(ex.song.parts.map((p) => p.name)).toEqual(['Lead (you)', 'Rhythm guitar', 'Bass', 'Drums']);
+    expect(ex.song.parts[0].bars.every((bar) => bar.every((b) => !b.notes.length))).toBe(true);
+    expect(ex.song.parts[0].bars.map((bar) => bar[0].chord)).toEqual(['C', 'F']);
+    expect(ex.song.title).toBe('Target notes: I–IV in C major');
+    expect(ex.song.subtitle).toMatch(/chord tone · Blues shuffle backing/);
+    expect(makeT({ aim: 'thirds' }).song.subtitle).toMatch(/3rd/);
+  });
+
+  it('keeps settings from a link valid, the aim included', () => {
+    expect(parseExerciseId('targets')!.settings).toEqual(targetNotesExercise.defaults);
+    const p = parseExerciseId(`targets:${new URLSearchParams({ aim: 'thirds', backing: 'none', key: 'D', mode: 'minor', progression: 'i iv' })}`)!;
+    expect(p.settings).toMatchObject({ aim: 'thirds', backing: 'rock', key: 2, mode: 'minor', progression: 'i–iv' });
+    expect(parseExerciseId('targets:aim=fifths')!.settings.aim).toBe('tones');
+    expect(targetNotesExercise.problem({ ...targetNotesExercise.defaults, progression: 'I–Q' })).toMatch(/Q/);
+  });
+
+  it('a backing style brings its tempo', () => {
+    const backing = targetNotesExercise.fields.find((f) => f.id === 'backing')!;
+    expect(backing.set(targetNotesExercise.defaults, 'ballad')).toMatchObject({ backing: 'ballad', tempo: BACKINGS.find((b) => b.id === 'ballad')!.tempo, aim: 'tones' });
   });
 });

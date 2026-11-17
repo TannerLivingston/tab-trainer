@@ -5,7 +5,7 @@ import { chordName, type ChordSymbol, fromNumeral, type KeyRef, progressionChord
 import { keyName } from '../scales';
 import { type BeatSpec, BASS, barTicks, type ChordDef, DRUMS_PROGRAM, gridBeats, gridCells, type PartSpec, type SongSpec, STANDARD } from './song';
 import { BACKINGS, type Backing, backingById, DRUM_NOTES, type Drum, STRUMS, strumById } from './styles';
-import { type ChordSet, type ExerciseType, type Field, intIn, type KeyChord, keyField, oneOf, tempoField, TEMPO } from './types';
+import { type ChordSet, type ExerciseType, type Field, intIn, type KeyChord, keyField, normalizeKey, oneOf, tempoField, TEMPO } from './types';
 import { chordKey, fretCode, parsePicks, type Picks, type Voicing, VOICINGS, type VoicingStyle, voiceProgression, voicingOptions, voicingPitches, writePicks } from './voicings';
 
 /** How much colour the chords get: as written, triads made 7th chords, or richer (9ths, 13ths). */
@@ -121,8 +121,7 @@ const fields: Field<ProgressionSettings>[] = [
 function normalize(raw: Record<string, unknown>): ProgressionSettings {
   const text = typeof raw.progression === 'string' ? canonicalProgression(raw.progression.slice(0, 200)) : DEFAULTS.progression;
   return {
-    key: intIn(raw.key, 0, 11, DEFAULTS.key),
-    mode: oneOf(raw.mode as string, ['major', 'minor'] as const, DEFAULTS.mode),
+    ...normalizeKey(raw, keyOf(DEFAULTS)),
     progression: text,
     barsPerChord: oneOf(Number(raw.barsPerChord), BARS_PER_CHORD, DEFAULTS.barsPerChord),
     voicing: oneOf(raw.voicing as string, VOICINGS.map((v) => v.id), DEFAULTS.voicing),

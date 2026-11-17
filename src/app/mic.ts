@@ -5,6 +5,8 @@ import { pluck } from '../pluck';
 import { toast } from '../toast';
 import { noteName, tuningInfo } from '../tuning';
 import { makeTargets, type TargetMode, type TargetResult, type TargetTally } from '../targetGame';
+import { exerciseOf } from '../practice/score';
+import { targetNotesExercise } from '../practice/targetNotes';
 import { type WaitStatus } from '../waitMode';
 import { $, api, app, type Beat, closePopups, escapeHtml, prefs, state } from './ctx';
 import { changesOn } from './changes';
@@ -95,12 +97,27 @@ export async function startWaitInput(): Promise<string | null> {
  * track's lead part has no notes, so there the game is the only thing wait mode can do.
  */
 function gameMode(): TargetMode | null {
+  // A Target notes exercise aims where its settings say.
+  const aim = exerciseAim();
+  if (aim) return aim;
   if (prefs.waitFor !== 'notes') return prefs.waitFor;
   // Call and response in free mode: the call is not yours to play, so aim at chord tones instead.
   if (callExercise()) return 'tones';
   const track = api.score?.tracks[state.fbTrack];
   const hasNotes = !!track?.staves[0]?.bars.some((b) => b.voices.some((v) => v.beats.some((x) => !x.isRest && x.notes.length)));
   return hasNotes ? null : 'tones';
+}
+
+/** The open song is a Target notes exercise: what it aims at, else null. */
+function exerciseAim(): TargetMode | null {
+  const ex = exerciseOf(api.score);
+  return ex?.typeId === targetNotesExercise.id ? targetNotesExercise.normalize(ex.settings).aim : null;
+}
+
+/** An exercise to start the target-note game on once its music is ready (Target notes opens with the game on). */
+let startGameOn: string | null = null;
+export function startGameWhenReady(exerciseId: string | null) {
+  startGameOn = exerciseId;
 }
 
 let game: TargetMode = 'tones';
@@ -297,6 +314,13 @@ export function renderTuner(r: PitchReading) {
 
 export function init() {
   $('waitBtn').onclick = () => setWait(!waitOn());
+
+  api.midiLoad.on(() => {
+    const ex = exerciseOf(api.score);
+    if (!startGameOn || ex?.id !== startGameOn) return;
+    startGameOn = null;
+    if (!waitOn()) setWait(true);
+  });
 
   $('tunerMenuBtn').onclick = () => setTuner(true);
 

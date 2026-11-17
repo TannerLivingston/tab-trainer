@@ -72,7 +72,7 @@ function practiceItem() {
   const b = document.createElement('button');
   b.className = 'menu-item lib-item practice-item';
   b.innerHTML = `<span class="ext">${ICONS.note}</span><span class="mi-text"><span class="mi-name">Exercises…</span><span class="mi-sub">Backing tracks, scales, licks, a daily routine</span></span>`;
-  b.dataset.search = 'practice exercises chords progression backing track scale workout licks call and response one-minute changes improv routine';
+  b.dataset.search = 'practice exercises chords progression backing track scale workout licks call and response target notes chord tones one-minute changes improv routine';
   b.onclick = () => {
     closePopups();
     setPractice(true);

@@ -192,7 +192,28 @@ export function refreshAids() {
   updateChordTones();
 }
 
+// ---------------------------------------------------------------------------
+// The header's tools on phones: scale, limits and Find the note fold behind one button, so the
+// neck keeps the room. On wider screens the button is hidden and the tools sit in the header.
+// ---------------------------------------------------------------------------
+
+/** Show or hide the folded tools (phones only; elsewhere they're always shown). */
+export function setFbTools(open: boolean) {
+  $('fbToolsBtn').setAttribute('aria-expanded', String(open));
+  $('fretboardPanel').classList.toggle('tools-open', open);
+}
+
+const toolsFolded = () => getComputedStyle($('fbToolsBtn')).display !== 'none';
+
 export function init() {
+  $('fbToolsBtn').onclick = () => setFbTools($('fbToolsBtn').getAttribute('aria-expanded') !== 'true');
+  // Escape inside the open tools folds them again and returns to the button.
+  $('fbTools').addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !toolsFolded() || !$('fretboardPanel').classList.contains('tools-open')) return;
+    e.stopPropagation();
+    setFbTools(false);
+    $('fbToolsBtn').focus();
+  });
   $('chordTonesBtn').onclick = toggleChordTones;
   $<HTMLSelectElement>('neckLimit').onchange = (e) => setLimitMode((e.target as HTMLSelectElement).value);
   const notes = $<HTMLInputElement>('limitNotes');

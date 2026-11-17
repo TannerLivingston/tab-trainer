@@ -21,7 +21,7 @@ export type CallSettings = LeadSettings & {
   style: string;
   /** Echo: the mic checks each answer. Free: answer your own way, unscored. */
   check: 'echo' | 'free';
-  /** Which phrases: another number, other phrases (same number, same phrases). */
+  /** Which phrases (a seed, 1–99): the same number always gives the same phrases. "New phrases" moves it on. */
   set: number;
 };
 
@@ -34,6 +34,9 @@ export interface CallPlan {
   bars: number;
   total: number;
 }
+
+/** The next phrase set, round from 99 back to 1. */
+export const nextSet = (set: number) => (set % 99) + 1;
 
 /** How many calls fit: a 12-bar blues in whole call-and-answer pairs, else four. */
 const roundCount = (s: CallSettings) => (s.chords === 'blues' ? 12 / (2 * s.bars) : 4);
@@ -128,6 +131,15 @@ const fields: Field<CallSettings>[] = [
     set: (s, v) => ({ ...s, source: v === 'scale' ? 'scale' : 'licks' }),
   },
   {
+    id: 'set',
+    label: 'New phrases',
+    kind: 'button',
+    title: 'Pick other phrases with the same settings',
+    pressed: 'Other phrases picked: Create to play them',
+    get: () => '',
+    set: (s) => ({ ...s, set: nextSet(s.set) }),
+  },
+  {
     id: 'bars',
     label: 'Phrase length',
     kind: 'select',
@@ -151,7 +163,6 @@ const fields: Field<CallSettings>[] = [
   },
   { id: 'style', label: 'Backing', kind: 'select', options: STYLE_OPTIONS, get: (s) => s.style, set: (s, v) => ({ ...s, style: v }) },
   chordsField(),
-  { id: 'set', label: 'Phrase set', kind: 'number', min: 1, max: 99, get: (s) => String(s.set), set: (s, v) => ({ ...s, set: Number(v) }) },
   tempoField(),
 ];
 

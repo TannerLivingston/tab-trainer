@@ -3,6 +3,7 @@
 // exercise type shows up here without changes.
 import { EXERCISE_TYPES, type ExerciseType, exerciseType, type Field, makeExercise, parseExerciseId, type Settings } from '../practice';
 import { exerciseOf, exerciseScore } from '../practice/score';
+import { targetNotesExercise } from '../practice/targetNotes';
 import { CHORD_SETS } from '../practice/types';
 import { voicingOptions } from '../practice/voicings';
 import { keyName } from '../scales';
@@ -11,6 +12,7 @@ import { audition, chordCard, restoreFocus, strum } from './chordCards';
 import { $, api, closePopups, persistPrefs, prefs, segmented, segmentedMark } from './ctx';
 import { renderChanges, stopChanges } from './changes';
 import { loadScore } from './library';
+import { startGameWhenReady } from './mic';
 import { renderRoutineEntries } from './routine';
 
 let current: { type: ExerciseType; settings: Settings } = { type: EXERCISE_TYPES[0], settings: { ...EXERCISE_TYPES[0].defaults } };
@@ -52,6 +54,7 @@ export function openPracticeWith(type: ExerciseType, settings: Settings) {
 
 function control(field: Field<Settings>): HTMLElement {
   const id = `px-${field.id}`;
+  if (field.kind === 'button') return actionControl(field, id);
   let input: HTMLInputElement | HTMLSelectElement;
   if (field.kind === 'select') {
     const sel = document.createElement('select');
@@ -83,6 +86,25 @@ function control(field: Field<Settings>): HTMLElement {
   label.htmlFor = id;
   label.textContent = field.label;
   wrap.append(label, input);
+  return wrap;
+}
+
+/** A button that changes the settings when pressed ("New phrases"), lined up with the fields beside it. */
+function actionControl(field: Field<Settings>, id: string): HTMLElement {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'btn px-action';
+  btn.id = id;
+  btn.textContent = field.label;
+  if (field.title) btn.title = field.title;
+  btn.onclick = () => {
+    current.settings = field.set(current.settings, '');
+    refresh();
+    if (field.pressed) toast(field.pressed, { key: 'px-action' });
+  };
+  const wrap = document.createElement('div');
+  wrap.className = 'px-field px-field-action';
+  wrap.append(btn);
   return wrap;
 }
 
@@ -201,16 +223,22 @@ function renderKeyChords() {
   restoreFocus(strip);
 }
 
-/** Write an exercise and open it. Returns false (with a message) if the settings can't make one. */
-export function openExercise(type: ExerciseType, settings: Settings): boolean {
+/**
+ * Write an exercise and open it. Returns false (with a message) if the settings can't make one.
+ * Target notes opens with its game on, unless `start` is false (a link: no mic without asking).
+ */
+export function openExercise(type: ExerciseType, settings: Settings, start = true): boolean {
   try {
     const ex = makeExercise(type, settings);
     const score = exerciseScore(ex);
     prefs.practice = ex.id;
     persistPrefs();
+    const game = ex.type.id === targetNotesExercise.id;
+    startGameWhenReady(game && start ? ex.id : null);
     loadScore(score, ex.song.title);
     if (ex.type.id === 'callResponse' && ex.settings.check === 'echo')
       toast('Call and response: press W (or Wait) and the mic checks each echo. Play, listen to the call, answer in the gap.', { ms: 6000 });
+    if (game && !start) toast('Target notes: press W (or Wait) to start the game, then Space. Land on the target on beat 1 of every chord.', { ms: 6000 });
     return true;
   } catch (e) {
     toast(`Couldn't write that exercise: ${(e as Error).message}`, { ms: 5000 });
@@ -221,7 +249,7 @@ export function openExercise(type: ExerciseType, settings: Settings): boolean {
 /** Open an exercise from its id (a ?practice= link). */
 export function openExerciseId(id: string) {
   const parsed = parseExerciseId(id);
-  if (parsed) openExercise(parsed.type, parsed.settings);
+  if (parsed) openExercise(parsed.type, parsed.settings, false);
 }
 
 export function init() {

@@ -12,6 +12,7 @@ import { lickExercise } from './lickExercise';
 import { progressionExercise } from './progression';
 import { scaleWorkout } from './scaleWorkout';
 import { type SongSpec, writeTex } from './song';
+import { targetNotesExercise } from './targetNotes';
 import type { ExerciseType, Settings } from './types';
 
 export type { ChordSet, ExerciseType, Field, FieldOption, KeyChord, Settings } from './types';
@@ -23,6 +24,7 @@ export const EXERCISE_TYPES: ExerciseType[] = [
   scaleWorkout as unknown as ExerciseType,
   lickExercise as unknown as ExerciseType,
   callResponseExercise as unknown as ExerciseType,
+  targetNotesExercise as unknown as ExerciseType,
 ];
 
 export const exerciseType = (id: string) => EXERCISE_TYPES.find((t) => t.id === id) ?? null;

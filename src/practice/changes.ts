@@ -6,7 +6,7 @@ import { chordName, type ChordSymbol, fromNumeral, type KeyRef, parseChord, spel
 import { keyName } from '../scales';
 import { diatonicChords, progressionExercise, progressionSong, withPick } from './progression';
 import type { SongSpec } from './song';
-import { type ExerciseType, type Field, type FieldOption, intIn, type KeyChord, keyField, oneOf, tempoField, TEMPO } from './types';
+import { type ExerciseType, type Field, type FieldOption, intIn, type KeyChord, keyField, normalizeKey, oneOf, tempoField, TEMPO } from './types';
 import { parsePicks, VOICINGS, type VoicingStyle, voiceProgression, voicingPitches, writePicks } from './voicings';
 
 export type ChangesSettings = {
@@ -81,8 +81,7 @@ const fields: Field<ChangesSettings>[] = [
 ];
 
 function normalize(raw: Record<string, unknown>): ChangesSettings {
-  const key = intIn(raw.key, 0, 11, DEFAULTS.key);
-  const mode = oneOf(raw.mode as string, ['major', 'minor'] as const, DEFAULTS.mode);
+  const { key, mode } = normalizeKey(raw, keyOf(DEFAULTS));
   const chord = (v: unknown, fallback: string) => {
     const text = typeof v === 'string' ? v.trim().slice(0, 16) : '';
     return text && chordOf(text, { tonic: key, mode }) ? (isName(text) ? tidy(text) : text) : fallback;

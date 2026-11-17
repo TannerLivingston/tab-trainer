@@ -3,9 +3,9 @@
 // or 4, in thirds, or shifting from one shape to the next. Each note stays in its shape's
 // fingering, so the tab reads like the shape on the fretboard. The speed trainer and wait mode
 // then work on it like on any song.
-import { SCALES, scaleName, scaleShapes, shapeSystems, type ScaleShape, type ScaleType, type ShapeNote, type ShapeSystem, spell, SYSTEM_NAMES } from '../scales';
+import { SCALES, scaleName, scaleShapes, shapeSystems, type ScaleShape, type ScaleType, type ShapeNote, type ShapeSystem, SYSTEM_NAMES } from '../scales';
 import { barTicks, type BeatSpec, type SongSpec, splitTicks, STANDARD } from './song';
-import { type ExerciseType, type Field, type FieldOption, intIn, oneOf, tempoField, TEMPO } from './types';
+import { type ExerciseType, type Field, type FieldOption, intIn, normalizeRoot, oneOf, rootField, tempoField, TEMPO } from './types';
 
 export type Pattern = 'updown' | 'threes' | 'fours' | 'thirds' | 'shift';
 
@@ -134,7 +134,7 @@ function build(s: ScaleWorkoutSettings): SongSpec {
 function normalize(raw: Record<string, unknown>): ScaleWorkoutSettings {
   const scale = oneOf(raw.scale as string, SCALE_TYPES, DEFAULTS.scale);
   return {
-    root: intIn(raw.root, 0, 11, DEFAULTS.root),
+    root: normalizeRoot(raw, DEFAULTS.root),
     scale,
     position: fitPosition(raw.position ?? DEFAULTS.position, scale),
     pattern: oneOf(raw.pattern as string, PATTERNS.map((p) => p.id), DEFAULTS.pattern),
@@ -155,14 +155,7 @@ export function positionOptions(s: Pick<ScaleWorkoutSettings, 'root' | 'scale'>)
 }
 
 const fields: Field<ScaleWorkoutSettings>[] = [
-  {
-    id: 'root',
-    label: 'Key',
-    kind: 'select',
-    options: (s) => Array.from({ length: 12 }, (_, pc) => ({ value: String(pc), label: spell(pc, pc, SCALES[s.scale].family) })),
-    get: (s) => String(s.root),
-    set: (s, v) => ({ ...s, root: Number(v) }),
-  },
+  rootField((s) => SCALES[s.scale].family),
   {
     id: 'scale',
     label: 'Scale',

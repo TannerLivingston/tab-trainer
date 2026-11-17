@@ -7,7 +7,7 @@ import { type Lick, LICK_SCALES, lickBarCount, lickBars, lickNotes, licksFor, ty
 import { fitPosition, parsePosition, positionOptions } from './scaleWorkout';
 import { barTicks, type BeatSpec, type PartSpec, type SongSpec, STANDARD } from './song';
 import { BACKINGS } from './styles';
-import { type ExerciseType, type Field, intIn, oneOf, tempoField, TEMPO } from './types';
+import { type ExerciseType, type Field, intIn, normalizeRoot, oneOf, rootField, tempoField, TEMPO } from './types';
 
 /** Settings every lead exercise has: where on the neck, and what plays underneath. */
 export type LeadSettings = {
@@ -27,17 +27,10 @@ export const shapeOf = (s: Pick<LeadSettings, 'root' | 'scale' | 'position'>) =>
   return scaleShapes({ root: s.root, type: s.scale }, STANDARD, system)[index];
 };
 
-/** Fields every lead exercise shares: key, scale and position. */
+/** Fields every lead exercise shares: root, scale and position. */
 export function leadFields<S extends LeadSettings>(scaleChanged: (s: S) => S = (s) => s): Field<S>[] {
   return [
-    {
-      id: 'root',
-      label: 'Key',
-      kind: 'select',
-      options: (s) => Array.from({ length: 12 }, (_, pc) => ({ value: String(pc), label: spell(pc, pc, SCALES[s.scale].family) })),
-      get: (s) => String(s.root),
-      set: (s, v) => ({ ...s, root: Number(v) }),
-    },
+    rootField<S>((s) => SCALES[s.scale].family),
     {
       id: 'scale',
       label: 'Scale',
@@ -73,7 +66,7 @@ export const chordsField = <S extends LeadSettings>(): Field<S> => ({
 export function normalizeLead(raw: Record<string, unknown>, defaults: LeadSettings) {
   const scale = oneOf(raw.scale as string, LICK_SCALES, defaults.scale);
   return {
-    root: intIn(raw.root, 0, 11, defaults.root),
+    root: normalizeRoot(raw, defaults.root),
     scale,
     position: fitShape(raw.position ?? defaults.position, scale),
     chords: oneOf(raw.chords as string, BACKING_CHORDS.map((c) => c.id), defaults.chords),
