@@ -25,6 +25,7 @@ const checks = [
   ['one-minute changes with a synthesised mic', ['tests/e2e/changes.mjs']],
   ['licks, and call and response with a synthesised mic', ['tests/e2e/call-response.mjs']],
   ['review your solo with a synthesised mic', ['tests/e2e/solo-review.mjs']],
+  ['daily routine: start, move on, reload, skip, swap, summary', ['tests/e2e/routine.mjs']],
 ];
 
 const run = (args) =>

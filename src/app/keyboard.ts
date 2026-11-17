@@ -60,6 +60,8 @@ export function init() {
       }
     }
     if (isTextEntry(e.target)) return;
+    // The routine panel's buttons, checkboxes and settings take Space and Enter themselves.
+    if ((e.key === ' ' || e.key === 'Enter') && (e.target as HTMLElement).closest?.('#routinePanel')) return;
     const pedal = (['left', 'right'] as const).find((side) => prefs.pedals[side].key === e.key && prefs.pedals[side].action !== 'none');
     if (pedal && !e.repeat && api.score) {
       e.preventDefault();

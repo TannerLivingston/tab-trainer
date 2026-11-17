@@ -11,6 +11,7 @@ import { $, api, closePopups, escapeHtml, persistPrefs, prefs, state } from './c
 import { renderChanges, stopChanges } from './changes';
 import { openScales } from './fretboardPanel';
 import { loadScore } from './library';
+import { renderRoutineEntries } from './routine';
 
 let current: { type: ExerciseType; settings: Settings } = { type: EXERCISE_TYPES[0], settings: { ...EXERCISE_TYPES[0].defaults } };
 
@@ -31,11 +32,22 @@ export function setPractice(open: boolean) {
   if (open) {
     current = startingPoint();
     render();
+    renderRoutineEntries();
   } else {
     stopChanges();
     draft = { score: api.score, value: current };
   }
   $('practiceModal').hidden = !open;
+}
+
+/** Open the dialog on these settings (the daily routine's one-minute changes). */
+export function openPracticeWith(type: ExerciseType, settings: Settings) {
+  closePopups();
+  stopChanges();
+  current = { type, settings: { ...type.normalize(settings) } };
+  render();
+  renderRoutineEntries();
+  $('practiceModal').hidden = false;
 }
 
 function control(field: Field<Settings>): HTMLElement {

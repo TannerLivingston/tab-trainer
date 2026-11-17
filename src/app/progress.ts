@@ -2,6 +2,7 @@
 import { toast } from '../toast';
 import { $, api, closePopups, persistPrefs, prefs, state } from './ctx';
 import { practiceLog } from './parts';
+import { commitRoutine, renderRoutineEntries, routinePendingMs } from './routine';
 
 /** The "goal reached" toast shows once per session. */
 let goalCelebrated = false;
@@ -18,6 +19,8 @@ export function setProgress(open: boolean) {
   closePopups();
   $('progressModal').hidden = !open;
   if (!open) return;
+  commitRoutine();
+  renderRoutineEntries();
   $('progressSong').textContent = api.score ? `· ${api.score.title || state.fileName}` : '';
   practiceLog.render($('progressBody'), passageName);
   const goal = $<HTMLInputElement>('pgGoal');
@@ -31,7 +34,8 @@ export function setProgress(open: boolean) {
 
 // Daily goal ring in the top bar: fills as today's practice time grows.
 export function updateGoalRing() {
-  const mins = practiceLog.todayMs() / 60000;
+  // The daily routine's clock counts before it's logged.
+  const mins = (practiceLog.todayMs() + routinePendingMs()) / 60000;
   const frac = Math.min(1, mins / prefs.dailyGoal);
   const c = 2 * Math.PI * 15;
   $('goalFill').setAttribute('stroke-dasharray', `${(frac * c).toFixed(1)} ${c.toFixed(1)}`);

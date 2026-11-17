@@ -261,6 +261,31 @@
           </ul>
           <button class="link-btn" id="tipsMore">All shortcuts (?)</button>
         </div>
+        <section class="routine" id="routinePanel" aria-labelledby="rtTitle" hidden>
+          <div class="rt-head">
+            <h2 id="rtTitle">Today's routine</h2>
+            <span class="rt-key" id="rtKey"></span>
+            <span class="rt-now" id="rtNow"></span>
+            <button class="icon-btn" id="rtPause" title="Pause the timer"><svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14" /></svg></button>
+            <button class="icon-btn" id="rtCollapse" title="Hide the steps" aria-expanded="true" aria-controls="rtBody"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6" /></svg></button>
+            <button class="icon-btn" id="rtClose" title="Close (your place is kept)"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
+          </div>
+          <div class="rt-body" id="rtBody">
+            <ol class="rt-steps" id="rtSteps"></ol>
+            <p class="rt-hint" id="rtHint"></p>
+            <div class="rt-actions">
+              <button class="btn primary" id="rtStart">Start</button>
+              <button class="btn" id="rtNext">Next</button>
+              <button class="btn" id="rtSkip">Skip</button>
+              <button class="btn" id="rtSwap">Swap</button>
+            </div>
+            <p class="rt-status" id="rtStatus" role="status"></p>
+            <details class="rt-settings" id="rtSettings">
+              <summary>Adjust the steps</summary>
+              <div class="rt-rows" id="rtRows"></div>
+            </details>
+          </div>
+        </section>
         <div class="count-in" id="countIn"></div>
         <div class="wait-pill" id="waitPill"></div>
         <div class="drop-overlay" id="dropOverlay"><div>Drop to open</div></div>
@@ -479,6 +504,7 @@
     <div class="modal" id="practiceModal" hidden>
       <div class="modal-card wide practice-card">
         <div class="modal-head"><h2>Practice</h2><button class="icon-btn" id="practiceClose" title="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg></button></div>
+        <div class="rt-entry" id="pxRoutine"></div>
         <p class="sc-intro">The app writes the exercise as a song, so looping, the speed trainer, wait mode, the fretboard and the chord sheet all work on it. Or <button class="link-btn inline" id="pxScales">explore scales on the fretboard</button>.</p>
         <div class="px-form" id="pxForm">
           <div class="px-fields" id="pxFields"></div>
@@ -539,7 +565,8 @@
 
     <div class="modal" id="progressModal" hidden>
       <div class="modal-card wide">
-        <div class="modal-head"><h2>Practice progress <span class="modal-sub" id="progressSong"></span></h2><button class="icon-btn" id="progressClose"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg></button></div>
+        <div class="modal-head"><h2>Practice progress <span class="modal-sub" id="progressSong"></span></h2><button class="icon-btn" id="progressClose" title="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg></button></div>
+        <div class="rt-entry" id="pgRoutine"></div>
         <div id="progressBody"></div>
       </div>
     </div>

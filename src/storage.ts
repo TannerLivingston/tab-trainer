@@ -43,6 +43,8 @@ export interface Prefs {
   freeScale: ScaleSetting;
   /** One-minute changes: the chord pairs played most recently (exercise ids), newest first. */
   changesRecent: string[];
+  /** The daily routine's steps (roadmap #15): read with normalizeRoutine; null = the defaults. */
+  routine: unknown;
 }
 
 export interface NeckLimitPref {
@@ -120,6 +122,7 @@ const DEFAULT_PREFS: Prefs = {
   neckLimit: { mode: 'none', string: 0, notes: [] },
   freeScale: { root: null, type: 'minorPent', pos: -1 },
   changesRecent: [],
+  routine: null,
 };
 
 function read<T>(key: string): Partial<T> | null {

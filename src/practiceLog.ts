@@ -98,6 +98,25 @@ export class PracticeLog {
     return Object.values(g.days[dayKey()] ?? {}).reduce((a, b) => a + b, 0) + live;
   }
 
+  /**
+   * Practice time that no playback logged (the daily routine tops up its steps' time with it),
+   * added to today under `key` like a song's.
+   */
+  addTime(key: string, title: string, ms: number) {
+    if (!(ms > 0)) return;
+    const g = read<GlobalLog>(GLOBAL_KEY, { days: {}, titles: {} });
+    const d = (g.days[dayKey()] ??= {});
+    d[key] = (d[key] ?? 0) + ms;
+    g.titles[key] = title;
+    write(GLOBAL_KEY, g);
+  }
+
+  /** The fastest full pass of any passage of a song on a day (in %), or null if none. */
+  static passBest(songKey: string, date = dayKey()): number | null {
+    const bests = Object.values(read<PassageLog>(passKey(songKey), {})).flatMap((byDay) => (byDay[date] ? [byDay[date].best] : []));
+    return bests.length ? Math.max(...bests) : null;
+  }
+
   /** Total milliseconds practised on a song (all days). */
   static totalFor(songKey: string) {
     const g = read<GlobalLog>(GLOBAL_KEY, { days: {}, titles: {} });
@@ -248,9 +267,9 @@ export class PracticeLog {
     host.innerHTML = `
       <div class="pg-tiles">${tiles.map(([k, v]) => `<div class="pg-tile"><span>${k}</span><b>${v}</b></div>`).join('')}</div>
       <label class="pg-goal">Daily goal <input type="number" min="5" max="240" step="5" id="pgGoal" /> minutes</label>
-      <section class="pg-chart"><h4>Practice time, last 14 days</h4><div class="pg-legend"><i style="background:${SERIES[0]}"></i>This song<i style="background:${OTHER}"></i>Other songs</div><div class="pg-plot" id="pgTime"></div></section>
-      <section class="pg-chart"><h4>Passage speed: best full pass each day</h4><div class="pg-legend" id="pgSpeedLegend"></div><div class="pg-plot" id="pgSpeed"></div></section>
-      <section class="pg-table-wrap"><h4>Passages</h4><table class="pg-table" id="pgTable"></table></section>
+      <section class="pg-chart"><h3>Practice time, last 14 days</h3><div class="pg-legend"><i style="background:${SERIES[0]}"></i>This song<i style="background:${OTHER}"></i>Other songs</div><div class="pg-plot" id="pgTime"></div></section>
+      <section class="pg-chart"><h3>Passage speed: best full pass each day</h3><div class="pg-legend" id="pgSpeedLegend"></div><div class="pg-plot" id="pgSpeed"></div></section>
+      <section class="pg-table-wrap"><h3>Passages</h3><table class="pg-table" id="pgTable"></table></section>
       ${targetTable(PracticeLog.targets(this.song))}
       ${drillTable(PracticeLog.drills())}
       ${echoTable(PracticeLog.echoes())}
@@ -309,7 +328,7 @@ function drillTable(log: DrillLog) {
     const pct = Math.round((r.found / Math.max(1, r.found + r.wrong)) * 100);
     return `<tr><td>${shortDate(d)}</td><td>${r.solved} of ${r.asked}</td><td>${r.found}</td><td>${r.wrong}</td><td>${pct}%</td></tr>`;
   });
-  return `<section class="pg-table-wrap"><h4>Find the note</h4><table class="pg-table" id="pgDrills"><thead><tr><th>Day</th><th>Answered</th><th>Notes found</th><th>Wrong notes</th><th>Accuracy</th></tr></thead><tbody>${rows.join('')}</tbody></table></section>`;
+  return `<section class="pg-table-wrap"><h3>Find the note</h3><table class="pg-table" id="pgDrills"><thead><tr><th>Day</th><th>Answered</th><th>Notes found</th><th>Wrong notes</th><th>Accuracy</th></tr></thead><tbody>${rows.join('')}</tbody></table></section>`;
 }
 
 /** Call and response, last two weeks, newest first (nothing until it's been played). */
@@ -321,7 +340,7 @@ function echoTable(log: EchoLog) {
     const pct = Math.round((r.notes / Math.max(1, r.of + r.wrong)) * 100);
     return `<tr><td>${shortDate(d)}</td><td>${r.echoed} of ${r.rounds}</td><td>${r.notes} of ${r.of}</td><td>${r.wrong}</td><td>${pct}%</td></tr>`;
   });
-  return `<section class="pg-table-wrap"><h4>Call and response</h4><table class="pg-table" id="pgEchoes"><thead><tr><th>Day</th><th>Echoed</th><th>Notes in order</th><th>Wrong notes</th><th>Accuracy</th></tr></thead><tbody>${rows.join('')}</tbody></table></section>`;
+  return `<section class="pg-table-wrap"><h3>Call and response</h3><table class="pg-table" id="pgEchoes"><thead><tr><th>Day</th><th>Echoed</th><th>Notes in order</th><th>Wrong notes</th><th>Accuracy</th></tr></thead><tbody>${rows.join('')}</tbody></table></section>`;
 }
 
 /** Solo reviews, last two weeks, newest first (nothing until a take has been reviewed). */
@@ -333,7 +352,7 @@ function soloTable(log: SoloLog) {
     const r = log[d];
     return `<tr><td>${shortDate(d)}</td><td>${r.takes}</td><td>${r.notes}</td><td>${share(r.inScale, r.notes)}</td><td>${share(r.strongTones, r.strong)}</td></tr>`;
   });
-  return `<section class="pg-table-wrap"><h4>Solo reviews</h4><table class="pg-table" id="pgSolos"><thead><tr><th>Day</th><th>Takes</th><th>Notes</th><th>In the scale</th><th>Strong beats on chord tones</th></tr></thead><tbody>${rows.join('')}</tbody></table></section>`;
+  return `<section class="pg-table-wrap"><h3>Solo reviews</h3><table class="pg-table" id="pgSolos"><thead><tr><th>Day</th><th>Takes</th><th>Notes</th><th>In the scale</th><th>Strong beats on chord tones</th></tr></thead><tbody>${rows.join('')}</tbody></table></section>`;
 }
 
 /** Pairs most played first. */
@@ -352,8 +371,8 @@ function changesSection(log: ChangesLog) {
     const best = Math.max(...Object.values(byDay).map((d) => d.best));
     return `<tr><td>${esc(pair)}</td><td>${best}</td><td>${last.best}</td><td>${rounds}</td><td>${shortDate(days[days.length - 1])}</td></tr>`;
   });
-  return `<section class="pg-chart"><h4>One-minute changes: best minute each day</h4><div class="pg-legend" id="pgChangesLegend"></div><div class="pg-plot" id="pgChanges"></div></section>
-    <section class="pg-table-wrap"><h4>Chord changes per minute</h4><table class="pg-table" id="pgChangesTable"><thead><tr><th>Chords</th><th>Personal best</th><th>Last day's best</th><th>Rounds</th><th>Last played</th></tr></thead><tbody>${rows.join('')}</tbody></table></section>`;
+  return `<section class="pg-chart"><h3>One-minute changes: best minute each day</h3><div class="pg-legend" id="pgChangesLegend"></div><div class="pg-plot" id="pgChanges"></div></section>
+    <section class="pg-table-wrap"><h3>Chord changes per minute</h3><table class="pg-table" id="pgChangesTable"><thead><tr><th>Chords</th><th>Personal best</th><th>Last day's best</th><th>Rounds</th><th>Last played</th></tr></thead><tbody>${rows.join('')}</tbody></table></section>`;
 }
 
 function changesChart(host: HTMLElement, legend: Element, log: ChangesLog) {
@@ -380,7 +399,7 @@ function targetTable(log: TargetLog) {
         }),
     );
   if (!rows.length) return '';
-  return `<section class="pg-table-wrap"><h4>Target notes: chord changes landed</h4><table class="pg-table" id="pgTargets"><thead><tr><th>Day</th><th>Aim</th><th>Landed</th><th>Accuracy</th><th>Best streak</th></tr></thead><tbody>${rows.join('')}</tbody></table></section>`;
+  return `<section class="pg-table-wrap"><h3>Target notes: chord changes landed</h3><table class="pg-table" id="pgTargets"><thead><tr><th>Day</th><th>Aim</th><th>Landed</th><th>Accuracy</th><th>Best streak</th></tr></thead><tbody>${rows.join('')}</tbody></table></section>`;
 }
 
 // ---------------------------------------------------------------------------

@@ -21,6 +21,7 @@ import * as practice from './app/practice';
 import * as progress from './app/progress';
 import * as recording from './app/recording';
 import * as retabUi from './app/retabUi';
+import * as routine from './app/routine';
 import * as song from './app/song';
 import * as solo from './app/solo';
 import * as soundCheck from './app/soundCheck';
@@ -30,7 +31,7 @@ import * as transport from './app/transport';
 import * as view from './app/view';
 import './style.css';
 
-for (const m of [menus, library, exercise, changes, song, tracks, loops, practice, view, recording, transport, chordSheet, fretboardAids, drill, retabUi, progress, pedals, stand, mic, solo, soundCheck, keyboard]) m.init();
+for (const m of [menus, library, exercise, changes, song, tracks, loops, practice, view, recording, transport, chordSheet, fretboardAids, drill, retabUi, progress, pedals, stand, mic, solo, soundCheck, routine, keyboard]) m.init();
 
 // With no song open, the fretboard is a standard-tuned neck to explore scales on.
 setupFreeFretboard();
