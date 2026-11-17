@@ -45,6 +45,8 @@ export interface Prefs {
   changesRecent: string[];
   /** The daily routine's steps (roadmap #15): read with normalizeRoutine; null = the defaults. */
   routine: unknown;
+  /** The Practice dialog's "chords in this key": triads, 7ths or 9ths. */
+  keyChords: 'triads' | 'sevenths' | 'ninths';
 }
 
 export interface NeckLimitPref {
@@ -123,6 +125,7 @@ const DEFAULT_PREFS: Prefs = {
   freeScale: { root: null, type: 'minorPent', pos: -1 },
   changesRecent: [],
   routine: null,
+  keyChords: 'triads',
 };
 
 function read<T>(key: string): Partial<T> | null {

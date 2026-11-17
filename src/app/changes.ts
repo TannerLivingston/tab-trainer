@@ -4,12 +4,13 @@
 // each chord, and a switch counts when the new one is heard after the other (src/changes.ts). A
 // finished minute goes into the practice log with its pair; stopping early logs nothing.
 import { ChangeCounter, MINUTE_MS, verdict, type Which } from '../changes';
-import { chordDiagram } from '../chords';
+import { optionalTones } from '../chordTones';
 import type { PitchReading } from '../pitch';
-import { pluck } from '../pluck';
 import { type ExerciseType, exerciseId, parseExerciseId, type Settings } from '../practice';
 import { type ChangePair, changePair, changesExercise, type ChangesSettings } from '../practice/changes';
+import { voicingOptions } from '../practice/voicings';
 import { PracticeLog } from '../practiceLog';
+import { audition, chordCard, restoreFocus, strum } from './chordCards';
 import { $, escapeHtml, isPlaying, persistPrefs, prefs, segmented, segmentedMark, setPlaying } from './ctx';
 import { drillOn, setDrill } from './drill';
 import { releaseMic, setWait, startWaitInput, waitOn } from './mic';
@@ -61,17 +62,28 @@ function drawPair() {
   $('cmTitle').textContent = pair ? `One minute: ${pair.chords[0].name} ↔ ${pair.chords[1].name}` : 'One minute';
   if (!pair) return;
   pair.chords.forEach((c, i) => {
-    const card = document.createElement('button');
-    card.type = 'button';
-    card.className = 'chord-card cm-card';
+    const card = chordCard({
+      ...c,
+      className: 'cm-card',
+      title: `Hear ${c.name}${c.note ? `: ${c.note}` : ''}`,
+      onPlay: () => strum(c.pitches, 0),
+      // Another voicing goes into the settings (and the song version), like the key's chords.
+      browse:
+        c.chord && c.style
+          ? {
+              id: `pair${i}`,
+              options: voicingOptions(c.chord, c.style),
+              step: (v) => {
+                choose(changesExercise.pickVoicing!(settings, c.chord!, v.frets));
+                audition(v);
+              },
+            }
+          : undefined,
+    });
     card.dataset.which = String(i);
-    card.title = `Hear ${c.name}`;
-    card.innerHTML = `<span class="chord-numeral">${escapeHtml(c.numeral)}</span><span class="chord-name">${escapeHtml(c.name)}</span>`;
-    card.append(chordDiagram(c));
-    // Strum it low string to high, like the chord sheet.
-    card.onclick = () => [...c.pitches].reverse().filter((p) => p >= 0).forEach((p, k) => setTimeout(() => pluck(p, 0.5), k * 28));
     host.append(card);
   });
+  restoreFocus(host);
 }
 
 function drawClock(msLeft: number) {
@@ -150,10 +162,16 @@ async function start() {
   const how = await startWaitInput();
   if (!how || $('pxChanges').hidden) return void (how && releaseInput());
   const chords = pair.chords;
-  counter = new ChangeCounter([chords[0].pitches, chords[1].pitches], (which, counted, count) => {
-    markChord(which);
-    if (counted) drawCount(count);
-  });
+  // Extensions are optional: a 13 chord counts on its shell.
+  const optional = chords.map((c) => (c.chord ? optionalTones(c.chord) : [])) as [number[], number[]];
+  counter = new ChangeCounter(
+    [chords[0].pitches, chords[1].pitches],
+    (which, counted, count) => {
+      markChord(which);
+      if (counted) drawCount(count);
+    },
+    optional,
+  );
   phase = 'countIn';
   startAt = performance.now() + COUNT_IN_MS;
   rememberPair();

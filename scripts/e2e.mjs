@@ -23,6 +23,7 @@ const checks = [
   ['scales without a tab: the fretboard on its own and a scale workout', ['tests/e2e/scale-workout.mjs']],
   ['find the note with a synthesised mic', ['tests/e2e/note-drill.mjs']],
   ['one-minute changes with a synthesised mic', ['tests/e2e/changes.mjs']],
+  ['richer chords: 7ths and 9ths, the voicing browser, picks in the exercise', ['tests/e2e/voicings.mjs']],
   ['licks, and call and response with a synthesised mic', ['tests/e2e/call-response.mjs']],
   ['review your solo with a synthesised mic', ['tests/e2e/solo-review.mjs']],
   ['daily routine: start, move on, reload, skip, swap, summary', ['tests/e2e/routine.mjs']],

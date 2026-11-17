@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CHORD_FRAMES, ChangeCounter, SETTLE_MS, samePitchClasses, verdict } from '../src/changes';
-import { chroma, magnitudes } from '../src/dsp';
+import { optionalTones } from '../src/chordTones';
+import { chroma, magnitudes, matchChord } from '../src/dsp';
 import type { PitchReading } from '../src/pitch';
 
 // Strummed chords as the mic hears them (the same synthesis as tests/dsp.test.ts): plucked-string
@@ -211,5 +212,49 @@ describe('helpers', () => {
     expect(verdict(31, 30)).toBe('best');
     expect(verdict(30, 30)).toBe('tie');
     expect(verdict(20, 30)).toBe('short');
+  });
+});
+
+describe('extended chords: the extensions are optional', () => {
+  // G13 as R ♭7 3 13 9 (3x3455) and Cmaj9 (x32430), each strummed as just its shell (R 3 7).
+  const G13 = [43, 53, 59, 64, 69];
+  const Cmaj9 = [48, 52, 59, 62, 64];
+  const g13Shell = [43, 53, 59, 55];
+  const cmaj9Shell = [48, 52, 59, 60];
+  const optional: [number[], number[]] = [optionalTones({ root: 7, suffix: '13' }), optionalTones({ root: 0, suffix: 'maj9' })];
+
+  it('names the optional tones: extensions, and the 5th once there are any', () => {
+    expect(optionalTones({ root: 7, suffix: '13' }).sort((a, b) => a - b)).toEqual([2, 4, 9]);
+    expect(optionalTones({ root: 7, suffix: '7' })).toEqual([]);
+    expect(optionalTones({ root: 0, suffix: '6/9' })).toEqual([2, 7]);
+  });
+
+  it('hears a 13 chord on its shell tones', () => {
+    const profile = reading(g13Shell).profile!();
+    expect(matchChord(profile, G13).ok).toBe(false);
+    expect(matchChord(profile, G13, optional[0])).toMatchObject({ ok: true, of: 3 });
+    // The wrong shell is still wrong.
+    expect(matchChord(reading(cmaj9Shell).profile!(), G13, optional[0]).ok).toBe(false);
+  });
+
+  it('counts changes between extended chords played as shells', () => {
+    const strict = new ChangeCounter([G13, Cmaj9]);
+    const loose = new ChangeCounter([G13, Cmaj9], undefined, optional);
+    for (const c of [strict, loose]) {
+      let t = 0;
+      for (const chord of [g13Shell, cmaj9Shell, g13Shell, cmaj9Shell]) t = play(c, chord, t, 600);
+    }
+    expect(strict.count).toBe(0);
+    expect(loose.count).toBe(3);
+  });
+
+  it('by MIDI too', () => {
+    const c = new ChangeCounter([G13, Cmaj9], undefined, optional);
+    let t = 0;
+    for (const chord of [g13Shell, cmaj9Shell, g13Shell]) {
+      for (const n of chord) c.onMidiNote(n, (t += 10));
+      t += 600;
+    }
+    expect(c.count).toBe(2);
   });
 });

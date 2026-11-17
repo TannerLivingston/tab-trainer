@@ -96,20 +96,23 @@ export interface ChordMatch {
 }
 
 /**
- * Does this pitch-class profile sound like the chord made of `pitches`? Each of its pitch classes
- * must be clearly there (one may be missing from chords of four or more, which are often voiced
- * thinly), and most of what's sounding must belong to it. "Clearly there" is judged per string:
+ * Does this pitch-class profile sound like the chord made of `pitches`? Each of its pitch classes,
+ * except `optional` ones (extensions), must be clearly there (one may be missing from chords of
+ * four or more, which are often voiced thinly), and most of what's sounding must belong to it. "Clearly there" is judged per string:
  * an open E chord has three E strings but only one G♯, so the G♯ is naturally much quieter.
  */
-export function matchChord(profile: number[], pitches: number[]): ChordMatch {
+export function matchChord(profile: number[], pitches: number[], optional: number[] = []): ChordMatch {
   const pcOf = (p: number) => ((p % 12) + 12) % 12;
   const pcs = [...new Set(pitches.map(pcOf))];
+  // Extensions (`optional`, pitch classes) may be missing: a 13 chord passes on its shell.
+  const required = pcs.filter((pc) => !optional.includes(pc));
+  const need = required.length ? required : pcs;
   const strings = (pc: number) => pitches.filter((p) => pcOf(p) === pc).length;
   const sum = profile.reduce((a, b) => a + b, 0);
-  if (!(sum > 0)) return { ok: false, heard: 0, of: pcs.length };
+  if (!(sum > 0)) return { ok: false, heard: 0, of: need.length };
   const perString = pcs.map((pc) => profile[pc] / strings(pc));
   const loudest = Math.max(...perString, ...profile.filter((_, pc) => !pcs.includes(pc)));
-  const heard = perString.filter((v) => v >= 0.15 * loudest).length;
+  const heard = need.filter((pc) => perString[pcs.indexOf(pc)] >= 0.15 * loudest).length;
   // The fifth above each chord tone belongs to it too: every string's third harmonic puts it
   // there (which matters most for two-note chords, where harmonics are a big share of the sound).
   const explained = new Set(pcs.flatMap((pc) => [pc, (pc + 7) % 12]));
@@ -117,8 +120,8 @@ export function matchChord(profile: number[], pitches: number[]): ChordMatch {
   // A strong note outside that means it's another chord: playing A minor for A major leaves a loud
   // C (A's own harmonics only supply a faint C♯).
   const outside = Math.max(0, ...profile.filter((_, pc) => !explained.has(pc)));
-  const ok = heard >= pcs.length - (pcs.length >= 4 ? 1 : 0) && inChord >= 0.65 && outside <= 0.8 * Math.max(...perString);
-  return { ok, heard, of: pcs.length };
+  const ok = heard >= need.length - (need.length >= 4 ? 1 : 0) && inChord >= 0.65 && outside <= 0.8 * Math.max(...perString);
+  return { ok, heard, of: need.length };
 }
 
 /**

@@ -509,7 +509,14 @@
         <div class="px-form" id="pxForm">
           <div class="px-fields" id="pxFields"></div>
           <section class="px-key" id="pxKey" aria-labelledby="pxKeyTitle">
-            <h3 id="pxKeyTitle">Chords in the key</h3>
+            <div class="px-key-head">
+              <h3 id="pxKeyTitle">Chords in the key</h3>
+              <span class="segmented small" id="pxKeySet" role="group" aria-label="Chords to show">
+                <button type="button" data-value="triads">Triads</button>
+                <button type="button" data-value="sevenths">7ths</button>
+                <button type="button" data-value="ninths">9ths</button>
+              </span>
+            </div>
             <div class="px-chords" id="pxChords"></div>
           </section>
           <section class="px-changes" id="pxChanges" aria-labelledby="cmTitle" hidden>

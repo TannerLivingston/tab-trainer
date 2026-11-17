@@ -1,5 +1,6 @@
 // The shape of an exercise type, and fields several types share (key, tempo). See ./index.
-import type { KeyRef } from '../numerals';
+import type { ChordSymbol, KeyRef } from '../numerals';
+import type { VoicingStyle } from './voicings';
 import { keyName } from '../scales';
 import type { SongSpec } from './song';
 
@@ -36,7 +37,20 @@ export interface KeyChord {
   barre: number[];
   /** MIDI pitch per string, highest string first; -1 = not played. */
   pitches: number[];
+  /** The chord asked for and the style it's voiced in, for the voicing browser (`voicingOptions`). */
+  chord?: ChordSymbol;
+  style?: VoicingStyle;
+  /** Set when the style had no shape for the chord: what's played instead. */
+  note?: string;
 }
+
+/** Which chords of the key to show: triads, 7th chords or 9th chords. */
+export type ChordSet = 'triads' | 'sevenths' | 'ninths';
+export const CHORD_SETS: { id: ChordSet; label: string }[] = [
+  { id: 'triads', label: 'Triads' },
+  { id: 'sevenths', label: '7ths' },
+  { id: 'ninths', label: '9ths' },
+];
 
 export interface ExerciseType<S extends Settings = Settings> {
   id: string;
@@ -49,7 +63,18 @@ export interface ExerciseType<S extends Settings = Settings> {
   problem(s: S): string;
   build(s: S): SongSpec;
   /** The chords of the exercise's key, for the dialog to show (optional). */
-  keyChords?(s: S): { key: KeyRef; chords: KeyChord[] };
+  keyChords?(s: S, set?: ChordSet): { key: KeyRef; chords: KeyChord[] };
+  /** Every chord the exercise plays, voiced as it's written: the chord sheet's voicing browser uses them. */
+  voicedChords?(s: S): KeyChord[];
+  /** Remember a voicing for a chord in the settings, so the exercise is written with it. */
+  pickVoicing?(s: S, chord: ChordSymbol, frets: number[]): S;
+  /**
+   * Settings added after exercise ids were in use: left out of the id while they hold this value,
+   * so older ids, links and practice logs still match.
+   */
+  idOmits?: Partial<S>;
+  /** Settings that only choose voicings: part of the id (and the link), but not of the log's key. */
+  logOmits?: (keyof S & string)[];
 }
 
 // ---------------------------------------------------------------------------------------------

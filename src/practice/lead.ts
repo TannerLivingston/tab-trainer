@@ -51,7 +51,7 @@ export function withBacking(lead: BeatSpec[][], o: { root: number; scale: ScaleT
   const progression = Array.from({ length: total }, (_, i) => bars[i % bars.length]).join(' ');
   const k = key(o.root);
   const style = BACKINGS.find((b) => b.id === o.style) ?? BACKINGS[0];
-  const song = progressionExercise.build({ key: k.tonic, mode: k.mode, progression, barsPerChord: 1, voicing: 'open', strum: style.strum, backing: style.id, tempo: o.tempo });
+  const song = progressionExercise.build({ key: k.tonic, mode: k.mode, progression, barsPerChord: 1, voicing: 'open', colour: 'plain', shapes: '', strum: style.strum, backing: style.id, tempo: o.tempo });
   const [, ...band] = song.parts;
   const names = band[0].bars.map((bar) => bar[0].chord);
   // A chord name only where the chord changes (a vamp is one chord, not one per bar).

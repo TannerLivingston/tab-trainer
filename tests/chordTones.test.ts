@@ -37,9 +37,9 @@ describe('chord tones', () => {
   });
 
   it('builds up names it has no table entry for', () => {
-    expect(chordIntervals('7♯9')).toEqual([0, 4, 7, 10]);
+    expect(chordIntervals('7♯9')).toEqual([0, 3, 4, 7, 10]);
     expect(chordIntervals('m9')).toEqual([0, 2, 3, 7, 10]);
-    expect(chordIntervals('13')).toEqual([0, 4, 7, 10]);
+    expect(chordIntervals('13')).toEqual([0, 2, 4, 7, 9, 10]);
     expect(chordIntervals('7♭5')).toEqual([0, 4, 6, 10]);
     expect(chordIntervals('maj9')).toEqual([0, 2, 4, 7, 11]);
   });

@@ -2,6 +2,8 @@
 // instrument. Notes played on time don't stop the music; late ones pause it until you play them.
 // Chords can be checked whole (every chord tone) or loosely (any one of them).
 import type * as alphaTab from '@coderline/alphatab';
+import { nameChord } from './chords';
+import { optionalTonesFor } from './chordTones';
 import { matchChord } from './dsp';
 import type { PitchReading } from './pitch';
 
@@ -12,6 +14,8 @@ export interface Target {
   beat: Beat;
   /** Sounding MIDI pitches you are expected to play (any one of them counts, for chords). */
   pitches: number[];
+  /** Pitch classes a whole-chord check can do without (the chord's extensions), if any. */
+  optional?: number[];
 }
 
 export interface WaitStatus {
@@ -28,6 +32,12 @@ const PRESENT = 0.75;
 
 const samePitchClass = (a: number[], b: number[]) => a.some((x) => b.some((y) => (x - y) % 12 === 0));
 const pitchClasses = (ps: number[]) => [...new Set(ps.map((p) => ((p % 12) + 12) % 12))];
+/** A chord target's pitch classes that must be heard (all but its optional extensions). */
+const requiredOf = (t: Target) => {
+  const pcs = pitchClasses(t.pitches);
+  const need = pcs.filter((pc) => !t.optional?.includes(pc));
+  return need.length ? need : pcs;
+};
 /** MIDI notes this close after an accepted chord are the rest of that strum, not the next chord. */
 const STRUM_MS = 120;
 /** MIDI notes within this window are taken as played together. */
@@ -95,6 +105,8 @@ export class WaitMode {
       if (last && last.tick === t.tick) last.pitches.push(...t.pitches);
       else merged.push({ ...t, pitches: [...t.pitches] });
     }
+    // A chord's extensions are optional: a 13 chord passes on its shell (R, 3, ♭7).
+    for (const t of merged) if (pitchClasses(t.pitches).length >= 3) t.optional = optionalTonesFor(t.beat.chord?.name || nameChord(t.pitches));
     this.targets = merged;
     this.resync(this.api.tickPosition);
   }
@@ -175,8 +187,9 @@ export class WaitMode {
     let ok: boolean;
     if (this.isChord(target)) {
       // Whole chord: every chord tone (all but one, for big chords) must be sounding together.
-      const m = r.profile ? matchChord(r.profile(), target.pitches.map((p) => p + shift)) : null;
-      this.chordProgress = { heard: m?.heard ?? 0, of: pitchClasses(target.pitches).length };
+      const optional = (target.optional ?? []).map((pc) => (((pc + shift) % 12) + 12) % 12);
+      const m = r.profile ? matchChord(r.profile(), target.pitches.map((p) => p + shift), optional) : null;
+      this.chordProgress = { heard: m?.heard ?? 0, of: requiredOf(target).length };
       ok = !!m?.ok;
     } else {
       this.chordProgress = null;
@@ -207,7 +220,7 @@ export class WaitMode {
     const played = this.midiNotes.map((n) => n.midi - this.opts.pitchShift());
     let ok: boolean;
     if (this.isChord(target)) {
-      const pcs = pitchClasses(target.pitches);
+      const pcs = requiredOf(target);
       const heard = pcs.filter((pc) => played.some((p) => ((p % 12) + 12) % 12 === pc)).length;
       this.chordProgress = { heard, of: pcs.length };
       ok = heard >= pcs.length - (pcs.length >= 4 ? 1 : 0);

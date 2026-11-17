@@ -63,19 +63,19 @@ function roleOf(interval: number, suffix: string): string {
     case 2:
       return /sus2/.test(suffix) ? '2' : '9';
     case 3:
-      return '♭3';
+      return /[♯#]9/.test(suffix) ? '♯9' : '♭3';
     case 4:
       return '3';
     case 5:
       return /sus/.test(suffix) ? '4' : '11';
     case 6:
-      return '♭5';
+      return /[♯#]11/.test(suffix) ? '♯11' : '♭5';
     case 7:
       return '5';
     case 8:
       return /^(aug|\+)|[♯#+]5/.test(suffix) ? '♯5' : '♭6';
     case 9:
-      return suffix.startsWith('dim7') ? '°7' : '6';
+      return suffix.startsWith('dim7') ? '°7' : /13/.test(suffix) ? '13' : '6';
     case 10:
       return '♭7';
     default:
@@ -93,6 +93,24 @@ export function chordTones(chord: ChordSymbol, name = ''): ChordTones {
   };
   return { name, root: chord.root, tones, third: find('3', '♭3'), fifth: find('5', '♭5', '♯5') };
 }
+
+/**
+ * Tones a mic or MIDI check can do without: a chord's extensions (9ths, 11ths, 13ths and their
+ * alterations) and, once it has any, its perfect 5th, so a 13 chord passes on its shell (R, 3, ♭7).
+ * Empty for chords without extensions, which are checked as before.
+ */
+export function optionalTones(chord: ChordSymbol): number[] {
+  const roles = [...chordTones(chord).tones];
+  const ext = roles.filter(([, r]) => /9|11|13/.test(r)).map(([pc]) => pc);
+  if (!ext.length) return [];
+  return [...ext, ...roles.filter(([, r]) => r === '5').map(([pc]) => pc)];
+}
+
+/** Optional tones for a chord name ('' or unreadable → none). */
+export const optionalTonesFor = (name: string) => {
+  const c = name ? parseChord(name) : null;
+  return c ? optionalTones(c) : [];
+};
 
 /** Chord tones for a written chord name ("Am7", "B♭/D"), or null if it isn't one. */
 export function chordTonesFor(name: string): ChordTones | null {

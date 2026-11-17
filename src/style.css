@@ -645,6 +645,23 @@ input[type='range']::-moz-range-thumb { width: 12px; height: 12px; border-radius
   cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; position: relative; transition: border-color .12s, transform .12s, background .12s;
 }
 .chord-card:hover { border-color: var(--dim); }
+.chord-play {
+  display: flex; flex-direction: column; align-items: center; gap: 2px; width: 100%; padding: 0; border: 0; border-radius: 6px;
+  background: none; color: inherit; font: inherit; cursor: pointer;
+}
+.chord-note {
+  max-width: 100%; font: 500 9.5px/1.25 Inter, sans-serif; color: var(--muted); text-align: center;
+  overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+}
+.chord-voicings { display: flex; align-items: center; justify-content: center; gap: 2px; margin-top: 1px; }
+.cv-step {
+  width: 20px; height: 18px; padding: 0; border-radius: 5px; border: 1px solid var(--line-2); background: transparent;
+  color: var(--muted); font: 700 12px/1 Inter, sans-serif; cursor: pointer;
+}
+.cv-step:hover { color: var(--text); border-color: var(--dim); }
+.cv-step:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.cv-step:disabled { opacity: .45; cursor: default; }
+.cv-count { min-width: 30px; font: 600 9.5px var(--mono); color: var(--muted); text-align: center; font-variant-numeric: tabular-nums; }
 .chord-card.current { border-color: var(--accent); background: var(--accent-soft); transform: translateY(-2px); }
 .chord-name { font-weight: 700; font-size: 13px; min-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .chord-name.unknown { color: var(--dim); font-weight: 500; }
@@ -1098,7 +1115,8 @@ input[type='range']:focus-visible { outline-offset: 4px; }
 }
 .px-input:focus { outline: none; border-color: var(--accent); }
 .px-key { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
-.px-key h3 { margin: 0 0 8px; font-size: 13px; }
+.px-key h3 { margin: 0; font-size: 13px; }
+.px-key-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin-bottom: 8px; }
 .px-chords { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 4px; scrollbar-width: thin; }
 .px-chords .chord-card { color: var(--text); font: inherit; }
 .px-chords .chord-numeral { color: var(--text); font-size: 12px; }
@@ -1116,7 +1134,7 @@ input[type='range']:focus-visible { outline-offset: 4px; }
 .cm-card .chord-name { font-size: 16px; }
 .cm-card .chord-numeral { color: var(--text); font-size: 12px; }
 .cm-card svg.chord-svg { width: 86px; }
-.cm-card:disabled { cursor: default; opacity: 1; }
+.cm-card .chord-play:disabled { cursor: default; opacity: 1; }
 .cm-clock { flex: 1; min-width: 180px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .cm-time { font: 700 56px/1 var(--mono); font-variant-numeric: tabular-nums; letter-spacing: -1px; }
 .cm-time.counting-in { color: var(--accent); }

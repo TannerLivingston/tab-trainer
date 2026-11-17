@@ -1,13 +1,14 @@
 // The Practice dialog: pick an exercise type and its settings, and the app writes it as a song and
 // opens it like any file. Each type's fields come from its definition (src/practice), so a new
 // exercise type shows up here without changes.
-import { chordDiagram } from '../chords';
 import { EXERCISE_TYPES, type ExerciseType, exerciseType, type Field, makeExercise, parseExerciseId, type Settings } from '../practice';
 import { exerciseOf, exerciseScore } from '../practice/score';
-import { pluck } from '../pluck';
+import { CHORD_SETS } from '../practice/types';
+import { voicingOptions } from '../practice/voicings';
 import { keyName } from '../scales';
 import { toast } from '../toast';
-import { $, api, closePopups, escapeHtml, persistPrefs, prefs, state } from './ctx';
+import { audition, chordCard, restoreFocus, strum } from './chordCards';
+import { $, api, closePopups, persistPrefs, prefs, segmented, segmentedMark } from './ctx';
 import { renderChanges, stopChanges } from './changes';
 import { openScales } from './fretboardPanel';
 import { loadScore } from './library';
@@ -167,23 +168,38 @@ function refresh(editing?: Element) {
 function renderKeyChords() {
   const { type, settings } = current;
   const section = $('pxKey');
-  const result = type.keyChords?.(type.normalize(settings));
+  const set = CHORD_SETS.find((x) => x.id === prefs.keyChords)?.id ?? 'triads';
+  const result = type.keyChords?.(type.normalize(settings), set);
   section.hidden = !result;
   if (!result) return;
   $('pxKeyTitle').textContent = `Chords in ${keyName(result.key)}`;
+  segmentedMark('pxKeySet', set);
   const strip = $('pxChords');
   strip.replaceChildren();
-  for (const c of result.chords) {
-    const card = document.createElement('button');
-    card.type = 'button';
-    card.className = 'chord-card';
-    card.title = `Hear ${c.name} (${c.numeral})`;
-    card.innerHTML = `<span class="chord-numeral">${escapeHtml(c.numeral)}</span><span class="chord-name">${escapeHtml(c.name)}</span>`;
-    card.append(chordDiagram(c));
-    // Strum it low string to high, like the chord sheet.
-    card.onclick = () => [...c.pitches].reverse().filter((p) => p >= 0).forEach((p, i) => setTimeout(() => pluck(p + state.pitch, 0.5), i * 28));
-    strip.append(card);
-  }
+  result.chords.forEach((c, i) => {
+    const pick = type.pickVoicing;
+    strip.append(
+      chordCard({
+        ...c,
+        title: `Hear ${c.name} (${c.numeral})${c.note ? `: ${c.note}` : ''}`,
+        onPlay: () => strum(c.pitches),
+        // Stepping to another voicing keeps it in the settings: the exercise is written with it.
+        browse:
+          c.chord && c.style && pick
+            ? {
+                id: `key${i}`,
+                options: voicingOptions(c.chord, c.style),
+                step: (v) => {
+                  current.settings = pick(type.normalize(current.settings), c.chord!, v.frets);
+                  refresh();
+                  audition(v);
+                },
+              }
+            : undefined,
+      }),
+    );
+  });
+  restoreFocus(strip);
 }
 
 /** Write an exercise and open it. Returns false (with a message) if the settings can't make one. */
@@ -210,6 +226,11 @@ export function openExerciseId(id: string) {
 }
 
 export function init() {
+  segmented('pxKeySet', prefs.keyChords, (v) => {
+    prefs.keyChords = CHORD_SETS.find((x) => x.id === v)?.id ?? 'triads';
+    persistPrefs();
+    renderKeyChords();
+  });
   $('practiceClose').onclick = () => setPractice(false);
   $('practiceModal').onclick = (e) => e.target === $('practiceModal') && setPractice(false);
   const create = () => {

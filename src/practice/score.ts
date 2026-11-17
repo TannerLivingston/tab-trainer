@@ -7,6 +7,8 @@ type Score = alphaTab.model.Score;
 
 export interface LoadedExercise {
   id: string;
+  /** The practice log's key for it (the id without picked voicings). */
+  logId: string;
   key: KeyRef;
   /** Tracks shown on the sheet when it first opens. */
   visible: number[];
@@ -26,7 +28,7 @@ export function exerciseScore(ex: Exercise): Score {
   importer.initFromString(ex.tex, new alphaTab.Settings());
   const score = importer.readScore();
   const visible = ex.song.parts.map((p, i) => (p.hidden ? -1 : i)).filter((i) => i >= 0);
-  written.set(score, { id: ex.id, key: ex.song.key, visible, typeId: ex.type.id, settings: ex.settings, scale: ex.song.scale });
+  written.set(score, { id: ex.id, logId: ex.logId, key: ex.song.key, visible, typeId: ex.type.id, settings: ex.settings, scale: ex.song.scale });
   return score;
 }
 

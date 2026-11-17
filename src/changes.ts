@@ -40,6 +40,7 @@ export class ChangeCounter {
   /** For each chord, how many of its pitch classes the latest mic reading had. */
   progress: { heard: number; of: number }[] = [];
   private chords: number[][];
+  private optional: number[][];
   private frameChord: Which | null = null;
   private frames = 0;
   private changedAt = -Infinity;
@@ -48,12 +49,22 @@ export class ChangeCounter {
   /**
    * @param chords the two chords' sounding MIDI pitches (-1 = string not played)
    * @param onChange called when a chord is recognised, with whether it counted as a switch
+   * @param optional each chord's pitch classes that needn't be heard (extensions: see `optionalTones`)
    */
   constructor(
     chords: [number[], number[]],
     private onChange?: (which: Which, counted: boolean, count: number) => void,
+    optional: [number[], number[]] = [[], []],
   ) {
     this.chords = chords.map((c) => c.filter((p) => p >= 0));
+    this.optional = optional;
+  }
+
+  /** A chord's pitch classes that must be heard (all but its optional extensions). */
+  private required(i: number) {
+    const pcs = pcsOf(this.chords[i]);
+    const need = pcs.filter((pc) => !this.optional[i].includes(pc));
+    return need.length ? need : pcs;
   }
 
   /** Back to nothing heard, nothing counted. */
@@ -85,7 +96,7 @@ export class ChangeCounter {
   /** A microphone reading: a chord is recognised once it's been heard, and only it, for a few readings. */
   onReading(r: PitchReading, now: number): boolean {
     const profile = r.profile?.();
-    const matches = this.chords.map((c) => (profile ? matchChord(profile, c) : { ok: false, heard: 0, of: pcsOf(c).length }));
+    const matches = this.chords.map((c, i) => (profile ? matchChord(profile, c, this.optional[i]) : { ok: false, heard: 0, of: this.required(i).length }));
     this.progress = matches.map((m) => ({ heard: m.heard, of: m.of }));
     // Both at once means it can't tell (chords that share most notes): that's no answer.
     const ok = matches.map((m) => m.ok);
@@ -105,10 +116,11 @@ export class ChangeCounter {
     this.midi = this.midi.filter((n) => now - n.at < CHORD_WINDOW_MS);
     this.midi.push({ pc: pcOf(midi), at: now });
     const played = new Set(this.midi.map((n) => n.pc));
-    const fits = this.chords.map((c) => {
+    const fits = this.chords.map((c, i) => {
       const pcs = pcsOf(c);
-      const heard = pcs.filter((pc) => played.has(pc)).length;
-      return heard >= pcs.length - (pcs.length >= 4 ? 1 : 0) && [...played].every((pc) => pcs.includes(pc));
+      const need = this.required(i);
+      const heard = need.filter((pc) => played.has(pc)).length;
+      return heard >= need.length - (need.length >= 4 ? 1 : 0) && [...played].every((pc) => pcs.includes(pc));
     });
     if (fits[0] === fits[1]) return false;
     const which: Which = fits[0] ? 0 : 1;

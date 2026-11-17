@@ -221,7 +221,7 @@ export function init() {
 
     // A practice exercise is known by its settings; a file by its title, artist and size.
     const exercise = exerciseOf(score);
-    state.songKey = exercise ? songKey(['practice', exercise.id]) : songKey([score.title, score.artist, score.masterBars.length, score.tracks.length]);
+    state.songKey = exercise ? songKey(['practice', exercise.logId]) : songKey([score.title, score.artist, score.masterBars.length, score.tracks.length]);
     // An exercise you haven't opened before starts looping the whole thing, showing its main parts.
     // A scale workout shows its scale and shape on the fretboard.
     const saved =

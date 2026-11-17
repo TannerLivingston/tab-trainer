@@ -11,6 +11,8 @@ export type KeyRef = Pick<Key, 'tonic' | 'mode'>;
 export interface ChordSymbol {
   root: number;
   suffix: string;
+  /** A slash chord's bass note (pitch class), when it isn't the root: C/E → 4. */
+  bass?: number | null;
 }
 
 const mod12 = (n: number) => ((n % 12) + 12) % 12;
@@ -30,7 +32,8 @@ const tidy = (s: string) => s.replace(/b(?=\d)/g, '♭').replace(/#/g, '♯');
 
 /** Split a chord name like "F♯m7", "Bb/D" or "Cmaj7" into root, suffix and bass (pitch classes). */
 export function parseChord(name: string): (ChordSymbol & { bass: number | null }) | null {
-  const m = /^([A-G])([♭♯b#]*)([^/]*)(?:\/([A-G])([♭♯b#]*))?$/.exec(name.trim());
+  // The suffix may hold one slash of its own (C6/9); a slash before a note letter is the bass.
+  const m = /^([A-G])([♭♯b#]*)((?:[^/]|\/(?=9))*)(?:\/([A-G])([♭♯b#]*))?$/.exec(name.trim());
   if (!m) return null;
   const pc = (letter: string, acc: string) => mod12(LETTER_PCS[LETTERS.indexOf(letter)] + [...acc].reduce((n, c) => n + (c === '♯' || c === '#' ? 1 : -1), 0));
   return { root: pc(m[1], m[2]), suffix: normalizeSuffix(m[3]), bass: m[4] ? pc(m[4], m[5]) : null };
@@ -45,6 +48,13 @@ function normalizeSuffix(s: string): string {
   if (s.startsWith('°')) s = 'dim' + s.slice(1);
   if (s === 'ø' || s === 'ø7' || s === 'm7(♭5)') return 'm7♭5';
   if (s.startsWith('+')) s = 'aug' + s.slice(1);
+  // Alterations in brackets (7(♯9), maj7(♯11)), and other common ways to write the richer chords.
+  s = s.replace(/\(([♭♯]\d+)\)/g, '$1');
+  if (s === '69' || s === '6add9') return '6/9';
+  if (s === 'madd9') return 'm(add9)';
+  if (s === 'mmaj7' || s === 'mM7') return 'm(maj7)';
+  if (s === 'sus') return 'sus4';
+  if (s === '7sus') return '7sus4';
   return s;
 }
 
@@ -82,7 +92,8 @@ const NUMERAL = /^([♭♯b#]*)(VII|VI|V|IV|III|II|I|vii|vi|v|iv|iii|ii|i)(.*)$/
  */
 export function fromNumeral(numeral: string, key: KeyRef): ChordSymbol | null {
   const text = numeral.trim();
-  const slash = text.indexOf('/');
+  // A slash before a numeral is a secondary chord (V/V); I6/9 is a quality.
+  const slash = text.search(/\/(?=[♭♯b#]*[IViv])/);
   if (slash > 0) {
     // Secondary chord: the numeral before the slash, in the major key of the chord after it.
     const target = fromNumeral(text.slice(slash + 1), key);
@@ -96,10 +107,13 @@ export function fromNumeral(numeral: string, key: KeyRef): ChordSymbol | null {
   const root = mod12(key.tonic + MAJOR_STEPS[degree] + acc);
   const lower = roman === roman.toLowerCase();
   let marks = tidy(rest);
+  if (/\/(?!9$)/.test(marks)) return null;
   if (marks.startsWith('ø')) return { root, suffix: 'm7♭5' };
   if (marks.startsWith('°')) return { root, suffix: 'dim' + marks.slice(1) };
   if (marks.startsWith('+')) return { root, suffix: 'aug' + marks.slice(1) };
   if (/^(M|Δ)(?=\d)/.test(marks)) marks = marks.replace(/^(M|Δ)/, 'maj');
+  // A lower-case numeral is already minor: "im9" is i9.
+  if (lower && /^m(?!aj)/.test(marks)) marks = marks.slice(1);
   return { root, suffix: lower ? 'm' + marks : marks };
 }
 
@@ -130,4 +144,5 @@ export function spellRoot(root: number, key: KeyRef): string {
 }
 
 /** A chord's name, spelled for the key: { root: 10, suffix: '' } in C major → "B♭". */
-export const chordName = (chord: ChordSymbol, key: KeyRef) => spellRoot(chord.root, key) + chord.suffix;
+export const chordName = (chord: ChordSymbol, key: KeyRef) =>
+  spellRoot(chord.root, key) + chord.suffix + (chord.bass != null && chord.bass !== chord.root ? `/${spellRoot(chord.bass, key)}` : '');

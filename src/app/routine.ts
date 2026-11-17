@@ -4,7 +4,7 @@
 // with Next), skips or swaps a step, and sums up at the end. Each exercise logs its own results as
 // usual, so they show up in Progress; the routine tops up the day's practice time to its clocks.
 // Progress through today's routine is saved, so a reload picks up where you were (paused).
-import { exerciseId, type ExerciseType, exerciseType, type Settings } from '../practice';
+import { type ExerciseType, exerciseType, practiceId, type Settings } from '../practice';
 import { changePair, changesExercise } from '../practice/changes';
 import { exerciseOf } from '../practice/score';
 import { dayKey, PracticeLog } from '../practiceLog';
@@ -97,7 +97,7 @@ function save() {
 // What each step opens, and what it came to
 
 const typeOf = (id: string) => exerciseType(id) as ExerciseType;
-const keyOfExercise = (type: string, settings: Settings) => songKey(['practice', exerciseId(typeOf(type), settings)]);
+const keyOfExercise = (type: string, settings: Settings) => songKey(['practice', practiceId(typeOf(type), settings)]);
 
 /** The practice log's counters a step's result is read from. */
 function counts(step: Pick<StepState, 'use' | 'since'>): Counts {
@@ -139,7 +139,7 @@ function showing(step: StepState): boolean {
   if (t.kind === 'drill') return drillOn();
   if (t.kind === 'changes') return !$('practiceModal').hidden && !$('pxChanges').hidden;
   const open = exerciseOf(api.score);
-  return !!open && open.id === exerciseId(typeOf(t.type), t.settings);
+  return !!open && open.logId === practiceId(typeOf(t.type), t.settings);
 }
 
 /** Stop whatever the last step left running. A solo being recorded is reviewed (that's its result). */

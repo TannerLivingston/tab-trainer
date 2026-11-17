@@ -1,12 +1,20 @@
 // The chord progression exercise (roadmap #2, #3, #8): numerals in a key become a rhythm guitar part
 // with chord diagrams, and optionally a backing band (drums and bass) with an empty lead track for
 // you to improvise on.
-import { chordName, type ChordSymbol, fromNumeral, type KeyRef, progressionChords, splitProgression } from '../numerals';
+import { chordName, type ChordSymbol, fromNumeral, type KeyRef, progressionChords, splitProgression, toNumeral } from '../numerals';
 import { keyName } from '../scales';
 import { type BeatSpec, BASS, barTicks, type ChordDef, DRUMS_PROGRAM, gridBeats, gridCells, type PartSpec, type SongSpec, STANDARD } from './song';
 import { BACKINGS, type Backing, backingById, DRUM_NOTES, type Drum, STRUMS, strumById } from './styles';
-import { type ExerciseType, type Field, intIn, type KeyChord, keyField, oneOf, tempoField, TEMPO } from './types';
-import { type Voicing, VOICINGS, type VoicingStyle, position, voiceChord, voicingPitches } from './voicings';
+import { type ChordSet, type ExerciseType, type Field, intIn, type KeyChord, keyField, oneOf, tempoField, TEMPO } from './types';
+import { chordKey, fretCode, parsePicks, type Picks, type Voicing, VOICINGS, type VoicingStyle, voiceProgression, voicingOptions, voicingPitches, writePicks } from './voicings';
+
+/** How much colour the chords get: as written, triads made 7th chords, or richer (9ths, 13ths). */
+export type Colour = 'plain' | 'sevenths' | 'rich';
+export const COLOURS: { id: Colour; label: string }[] = [
+  { id: 'plain', label: 'Plain: as written' },
+  { id: 'sevenths', label: '7ths' },
+  { id: 'rich', label: 'Rich: 9ths and 13ths' },
+];
 
 export type ProgressionSettings = {
   key: number;
@@ -14,6 +22,10 @@ export type ProgressionSettings = {
   progression: string;
   barsPerChord: number;
   voicing: VoicingStyle;
+  /** Triads in the progression become 7th chords, or richer ones. */
+  colour: Colour;
+  /** Voicings picked for chords in the voicing browser (`writePicks`); '' = none. */
+  shapes: string;
   strum: string;
   /** A backing style's id, or 'none' for the chord part on its own. */
   backing: string;
@@ -27,6 +39,9 @@ export const PRESETS: { id: string; label: string; text: string; mode: 'major' |
   { id: 'jazz', label: 'ii–V–I', text: 'ii7–V7–Imaj7', mode: 'major' },
   { id: 'aeolian', label: 'i–♭VII–♭VI', text: 'i–♭VII–♭VI', mode: 'minor' },
   { id: 'andalusian', label: 'Andalusian cadence', text: 'i–♭VII–♭VI–V', mode: 'minor' },
+  { id: 'neosoul', label: 'Neo-soul: Imaj9–iii7–vi9–IVmaj7', text: 'Imaj9–iii7–vi9–IVmaj7', mode: 'major' },
+  { id: 'jazzblues', label: 'Jazz blues', text: 'I7 IV7 I7 v7 IV7 ♯iv°7 I7 VI7 ii7 V7 I7 V7', mode: 'major' },
+  { id: 'minor251', label: 'Minor ii–V–i', text: 'iiø7–V7♭9–i9', mode: 'minor' },
 ];
 
 const BARS_PER_CHORD = [1, 2, 4] as const;
@@ -51,6 +66,8 @@ const DEFAULTS: ProgressionSettings = {
   progression: 'I–V–vi–IV',
   barsPerChord: 1,
   voicing: 'open',
+  colour: 'plain',
+  shapes: '',
   strum: 'eighths',
   backing: 'rock',
   tempo: 100,
@@ -88,6 +105,7 @@ const fields: Field<ProgressionSettings>[] = [
   },
   select('barsPerChord', 'Bars per chord', BARS_PER_CHORD.map((n) => ({ value: String(n), label: String(n) }))),
   select('voicing', 'Voicing', VOICINGS.map((v) => ({ value: v.id, label: v.label }))),
+  select('colour', 'Colour', COLOURS.map((c) => ({ value: c.id, label: c.label }))),
   select('strum', 'Strum', STRUMS.map((s) => ({ value: s.id, label: s.label }))),
   {
     ...select('backing', 'Backing', [{ value: 'none', label: 'None: just the chords' }, ...BACKINGS.map((b) => ({ value: b.id, label: b.label }))]),
@@ -108,6 +126,8 @@ function normalize(raw: Record<string, unknown>): ProgressionSettings {
     progression: text,
     barsPerChord: oneOf(Number(raw.barsPerChord), BARS_PER_CHORD, DEFAULTS.barsPerChord),
     voicing: oneOf(raw.voicing as string, VOICINGS.map((v) => v.id), DEFAULTS.voicing),
+    colour: oneOf(raw.colour as string, COLOURS.map((c) => c.id), DEFAULTS.colour),
+    shapes: writePicks(parsePicks(typeof raw.shapes === 'string' ? raw.shapes.slice(0, 600) : '')),
     strum: oneOf(raw.strum as string, STRUMS.map((s) => s.id), DEFAULTS.strum),
     backing: oneOf(raw.backing as string, ['none', ...BACKINGS.map((b) => b.id)], DEFAULTS.backing),
     tempo: intIn(raw.tempo, TEMPO.min, TEMPO.max, DEFAULTS.tempo),
@@ -124,18 +144,44 @@ function problem(s: ProgressionSettings): string {
 
 const keyOf = (s: ProgressionSettings): KeyRef => ({ tonic: s.key, mode: s.mode });
 
-/** One voicing per different chord, each near the previous one so the hand stays in one area. */
-function voiceAll(chords: ChordSymbol[], style: VoicingStyle) {
-  const byChord = new Map<string, Voicing>();
-  let near: number | undefined;
-  for (const c of chords) {
-    const id = `${c.root}:${c.suffix}`;
-    if (byChord.has(id)) continue;
-    const v = voiceChord(c, style, near);
-    byChord.set(id, v);
-    near = position(v);
-  }
-  return (c: ChordSymbol) => byChord.get(`${c.root}:${c.suffix}`)!;
+const SCALE_STEPS = { major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10] };
+
+/**
+ * A triad of the progression with more colour, from what the key has to offer: 7ths make I Imaj7,
+ * ii ii7, V V7, vii° viiø7; rich adds the 9th where the key has it (Imaj9, ii9, vi9), and a 13th on
+ * dominants (V13), or ♭9 in a minor key (V7♭9). Chords written with a quality (V7, IVmaj7) stay.
+ */
+export function colourChord(c: ChordSymbol, key: KeyRef, colour: Colour): ChordSymbol {
+  if (colour === 'plain' || !['', 'm', 'dim'].includes(c.suffix)) return c;
+  const inKey = (i: number) => SCALE_STEPS[key.mode].includes((((c.root + i - key.tonic) % 12) + 12) % 12);
+  const rich = colour === 'rich';
+  if (c.suffix === 'dim') return { ...c, suffix: inKey(10) ? 'm7♭5' : 'dim7' };
+  if (c.suffix === 'm') return { ...c, suffix: rich && inKey(2) ? 'm9' : 'm7' };
+  // A major chord is a dominant (V, ♭VII in minor, secondary dominants) when the key has no major 7th on it.
+  if (inKey(11)) return { ...c, suffix: rich && inKey(2) ? 'maj9' : 'maj7' };
+  if (!rich) return { ...c, suffix: '7' };
+  if (inKey(2)) return { ...c, suffix: inKey(9) ? '13' : '9' };
+  return { ...c, suffix: inKey(1) ? '7♭9' : '7' };
+}
+
+/** The progression's chords as they'll be played: read from the numerals, coloured. */
+export const progressionOf = (s: ProgressionSettings) =>
+  progressionChords(s.progression, keyOf(s))
+    .filter((c): c is ChordSymbol => !!c)
+    .map((c) => colourChord(c, keyOf(s), s.colour));
+
+/** A chord as a card for the voicing browser. */
+function card(c: ChordSymbol, v: Voicing, key: KeyRef, style: VoicingStyle, numeral = toNumeral(c, key)): KeyChord {
+  return { numeral, name: chordName(v.chord, key), frets: v.frets, barre: v.barre, pitches: voicingPitches(v), chord: c, style, ...(v.note ? { note: v.note } : {}) };
+}
+
+/** Settings with a voicing remembered for a chord (or forgotten, when it's the one the style picks anyway). */
+export function withPick<S extends { shapes: string; voicing: VoicingStyle }>(s: S, chord: ChordSymbol, frets: number[], chords: ChordSymbol[]): S {
+  const picks: Picks = parsePicks(s.shapes);
+  picks.delete(chordKey(chord));
+  const plain = voiceProgression(chords, s.voicing, picks)(chord);
+  if (fretCode(plain.frets) !== fretCode(frets) && voicingOptions(chord, s.voicing).some((v) => fretCode(v.frets) === fretCode(frets))) picks.set(chordKey(chord), fretCode(frets));
+  return { ...s, shapes: writePicks(picks) };
 }
 
 /** A chord's strings that sound, lowest first, as alphaTex string numbers (1 = highest). */
@@ -222,9 +268,13 @@ function drumBar(style: Backing, ticks: number, crash: boolean): BeatSpec[] {
 }
 
 function build(s: ProgressionSettings): SongSpec {
+  return progressionSong(s, progressionOf(s));
+}
+
+/** A chord part (and band) for these chords, with the progression's other settings. */
+export function progressionSong(s: ProgressionSettings, chords: ChordSymbol[]): SongSpec {
   const key = keyOf(s);
-  const chords = progressionChords(s.progression, key).filter((c): c is ChordSymbol => !!c);
-  const voicingOf = voiceAll(chords, s.voicing);
+  const voicingOf = voiceProgression(chords, s.voicing, parsePicks(s.shapes));
   const nameOf = (c: ChordSymbol) => chordName(voicingOf(c).chord, key);
   const ts: [number, number] = [4, 4];
   const ticks = barTicks(ts);
@@ -270,7 +320,7 @@ function build(s: ProgressionSettings): SongSpec {
   const voicing = VOICINGS.find((v) => v.id === s.voicing)!.label.toLowerCase();
   return {
     title: `${preset?.id === 'blues' ? preset.label : s.progression} in ${keyName(key)}`,
-    subtitle: `${backing ? `${backing.label} backing` : 'Chord part'} · ${voicing} · ${strum.label.toLowerCase()}`,
+    subtitle: `${backing ? `${backing.label} backing` : 'Chord part'} · ${voicing}${s.colour === 'plain' ? '' : s.colour === 'rich' ? ' · rich chords' : ' · 7ths'} · ${strum.label.toLowerCase()}`,
     artist: 'Tab Trainer practice',
     tempo: s.tempo,
     timeSignature: ts,
@@ -279,15 +329,26 @@ function build(s: ProgressionSettings): SongSpec {
   };
 }
 
-/** The seven chords of the key (I ii iii IV V vi vii°, or i ii° ♭III iv v ♭VI ♭VII), voiced. */
-export function diatonicChords(key: KeyRef, style: VoicingStyle): KeyChord[] {
-  const numerals = key.mode === 'major' ? ['I', 'ii', 'iii', 'IV', 'V', 'vi', 'vii°'] : ['i', 'ii°', '♭III', 'iv', 'v', '♭VI', '♭VII'];
+/** The seven chords of a key, as triads, 7th chords or 9th chords (where the key has the 9th). */
+export const DIATONIC: Record<'major' | 'minor', Record<ChordSet, string[]>> = {
+  major: {
+    triads: ['I', 'ii', 'iii', 'IV', 'V', 'vi', 'vii°'],
+    sevenths: ['Imaj7', 'ii7', 'iii7', 'IVmaj7', 'V7', 'vi7', 'viiø7'],
+    ninths: ['Imaj9', 'ii9', 'iii7', 'IVmaj9', 'V9', 'vi9', 'viiø7'],
+  },
+  minor: {
+    triads: ['i', 'ii°', '♭III', 'iv', 'v', '♭VI', '♭VII'],
+    sevenths: ['i7', 'iiø7', '♭IIImaj7', 'iv7', 'v7', '♭VImaj7', '♭VII7'],
+    ninths: ['i9', 'iiø7', '♭IIImaj9', 'iv9', 'v7', '♭VImaj9', '♭VII9'],
+  },
+};
+
+/** The seven chords of the key (I ii iii IV V vi vii°, or i ii° ♭III iv v ♭VI ♭VII, or their 7ths or 9ths), voiced. */
+export function diatonicChords(key: KeyRef, style: VoicingStyle, set: ChordSet = 'triads', shapes = ''): KeyChord[] {
+  const numerals = DIATONIC[key.mode][set];
   const chords = numerals.map((n) => fromNumeral(n, key)!);
-  const voicingOf = voiceAll(chords, style);
-  return chords.map((c, i) => {
-    const v = voicingOf(c);
-    return { numeral: numerals[i], name: chordName(v.chord, key), frets: v.frets, barre: v.barre, pitches: voicingPitches(v) };
-  });
+  const voicingOf = voiceProgression(chords, style, parsePicks(shapes));
+  return chords.map((c, i) => card(c, voicingOf(c), key, style, numerals[i]));
 }
 
 export const progressionExercise: ExerciseType<ProgressionSettings> = {
@@ -298,5 +359,13 @@ export const progressionExercise: ExerciseType<ProgressionSettings> = {
   normalize,
   problem,
   build,
-  keyChords: (s) => ({ key: keyOf(s), chords: diatonicChords(keyOf(s), s.voicing) }),
+  keyChords: (s, set) => ({ key: keyOf(s), chords: diatonicChords(keyOf(s), s.voicing, set, s.shapes) }),
+  voicedChords: (s) => {
+    const chords = progressionOf(s);
+    const voicingOf = voiceProgression(chords, s.voicing, parsePicks(s.shapes));
+    return chords.filter((c, i) => chords.findIndex((x) => chordKey(x) === chordKey(c)) === i).map((c) => card(c, voicingOf(c), keyOf(s), s.voicing));
+  },
+  pickVoicing: (s, chord, frets) => withPick(s, chord, frets, progressionOf(s)),
+  idOmits: { colour: 'plain', shapes: '' },
+  logOmits: ['shapes'],
 };

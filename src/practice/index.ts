@@ -14,7 +14,7 @@ import { scaleWorkout } from './scaleWorkout';
 import { type SongSpec, writeTex } from './song';
 import type { ExerciseType, Settings } from './types';
 
-export type { ExerciseType, Field, FieldOption, KeyChord, Settings } from './types';
+export type { ChordSet, ExerciseType, Field, FieldOption, KeyChord, Settings } from './types';
 
 // Each type keeps its own settings shape; the registry only needs the common interface.
 export const EXERCISE_TYPES: ExerciseType[] = [
@@ -32,16 +32,27 @@ export interface Exercise {
   settings: Settings;
   /** Stable identity: the type and every setting, in a fixed order. Same settings, same id. */
   id: string;
+  /** What the practice log keys on (`practiceId`). */
+  logId: string;
   song: SongSpec;
   tex: string;
 }
 
 /** The identity of an exercise: "progression:backing=rock&bpc=1&…" (keys sorted). */
-export function exerciseId(type: ExerciseType, settings: Settings): string {
+export function exerciseId(type: ExerciseType, settings: Settings, omit: string[] = []): string {
   const s = type.normalize(settings);
-  const q = new URLSearchParams(Object.keys(s).sort().map((k) => [k, String(s[k])]));
+  const keys = Object.keys(s)
+    .sort()
+    .filter((k) => !omit.includes(k) && !(type.idOmits && k in type.idOmits && String(type.idOmits[k]) === String(s[k])));
+  const q = new URLSearchParams(keys.map((k) => [k, String(s[k])]));
   return `${type.id}:${q}`;
 }
+
+/**
+ * The key an exercise's practice log and saved state go under: its id without the voicings picked
+ * for its chords, so choosing another G doesn't start the song's history again.
+ */
+export const practiceId = (type: ExerciseType, settings: Settings) => exerciseId(type, settings, type.logOmits ?? []);
 
 /** Read an exercise id (or a link's ?practice= value) back into a type and settings. */
 export function parseExerciseId(id: string): { type: ExerciseType; settings: Settings } | null {
@@ -58,5 +69,5 @@ export function makeExercise(type: ExerciseType, raw: Settings): Exercise {
   const problem = type.problem(settings);
   if (problem) throw new Error(problem);
   const song = type.build(settings);
-  return { type, settings, id: exerciseId(type, settings), song, tex: writeTex(song) };
+  return { type, settings, id: exerciseId(type, settings), logId: practiceId(type, settings), song, tex: writeTex(song) };
 }

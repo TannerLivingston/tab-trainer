@@ -142,7 +142,7 @@ export function stepTarget(use: Activity, date: string): StepTarget {
     case 'drill':
       return { kind: 'drill', scale: { root: key.tonic, type: scale, pos: box - 1, system: 'box' } };
     case 'changes':
-      return { kind: 'changes', settings: { key: key.tonic, mode: key.mode, a: key.mode === 'minor' ? 'i' : 'I', b: key.mode === 'minor' ? 'iv' : 'IV', voicing: 'open', tempo: 80 } };
+      return { kind: 'changes', settings: { key: key.tonic, mode: key.mode, a: key.mode === 'minor' ? 'i' : 'I', b: key.mode === 'minor' ? 'iv' : 'IV', voicing: 'open', shapes: '', tempo: 80 } };
     case 'strum':
       return { kind: 'exercise', type: 'progression', settings: { ...backingSettings(date), barsPerChord: 1, strum: 'folk', backing: 'none', tempo: 80 } };
     case 'targets':

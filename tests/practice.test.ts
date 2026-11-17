@@ -87,7 +87,7 @@ describe('voicings', () => {
     expect(voiceChord({ root: 5, suffix: '' }, 'eShape')).toMatchObject({ frets: [1, 1, 2, 3, 3, 1], barre: [1] });
     expect(voiceChord({ root: 11, suffix: 'm' }, 'aShape')).toMatchObject({ frets: [2, 3, 4, 4, 2, -1], barre: [2] });
     expect(voiceChord({ root: 9, suffix: 'm' }, 'power').chord).toEqual({ root: 9, suffix: '5' });
-    expect(voiceChord({ root: 7, suffix: '7' }, 'triads').chord).toEqual({ root: 7, suffix: '' });
+    expect(voiceChord({ root: 7, suffix: '7' }, 'triads').chord).toMatchObject({ root: 7, suffix: '' });
   });
 
   it('shows the seven chords of a key', () => {
