@@ -21,10 +21,10 @@ const tap = () => {
     }
     return connect.call(this, to, ...rest);
   };
-  window.__level = async (ms) => {
+  window.__level = async (tick) => {
     const buf = new Float32Array(2048);
     let max = 0;
-    for (const end = performance.now() + ms; performance.now() < end; await new Promise((r) => setTimeout(r, 30)))
+    for (const end = performance.now() + 20000; api.tickPosition < tick && performance.now() < end; await new Promise((r) => setTimeout(r, 30)))
       for (const a of taps.values()) {
         a.getFloatTimeDomainData(buf);
         max = Math.max(max, Math.sqrt(buf.reduce((s, x) => s + x * x, 0) / buf.length));
@@ -51,10 +51,11 @@ const pick = async (page, song) => {
   await page.locator('#libraryMenu button', { hasText: song }).first().click();
   return ready(page, song);
 };
+/** The loudest moment of a song's first six beats. Counted in beats, not seconds, so a slow start
+ * doesn't cut it short: Greensleeves opens with two seconds of silence. */
 const loudness = async (page) => {
   await page.click('#playBtn');
-  await page.waitForTimeout(300);
-  const level = await page.evaluate(() => window.__level(2200));
+  const level = await page.evaluate(() => window.__level(6 * 960));
   await page.click('#playBtn');
   await page.waitForTimeout(400);
   return level;
