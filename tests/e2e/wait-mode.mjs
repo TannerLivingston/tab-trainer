@@ -23,8 +23,15 @@ const targets = await page.evaluate(() => {
       }
   return [...byTick.entries()].sort((a, b) => a[0] - b[0]).map(([tick, ps]) => ({ tick, ps }));
 });
+const tempo = await page.evaluate(() => api.score.tempo);
 await browser.close();
-const sr = 48000, notes = targets.slice(0, 8), lead = 2, gap = 0.9;
+const sr = 48000, notes = targets.slice(0, 8);
+// Silence before the first pluck: long enough for playback to be waiting there, even on a slow machine.
+const lead = 4;
+// Slower than the music's longest step between targets, or the player would catch up with it and
+// how often playback has to wait would depend on how fast this machine starts playing.
+const longest = Math.max(...notes.slice(1).map((t, i) => ((t.tick - notes[i].tick) / 960) * (60 / tempo)));
+const gap = Math.max(0.9, longest * 1.2);
 const chords = notes.filter((t) => new Set(t.ps.map((p) => p % 12)).size > 1).length;
 const len = Math.floor(sr * (lead + notes.length * gap + 2));
 const pcm = new Float32Array(len);
@@ -59,8 +66,8 @@ await page.click('#tipsClose').catch(() => {});
 await page.keyboard.press('w');
 await page.waitForTimeout(500);
 await page.keyboard.press('Space');
-// The mic plays a target every 0.9 s, slower than the music, so playback should keep stopping to
-// wait for it and then carry on: count what wait mode accepted and how far playback got.
+// The mic plays its targets more slowly than the music, so playback should keep stopping to wait
+// for it and then carry on: count what wait mode accepted and how far playback got.
 const lastTarget = notes[notes.length - 1].tick;
 let passed = 0;
 for (let t = 0; t < (lead + notes.length * gap + 3) * 1000 && passed <= lastTarget; t += 250) {
