@@ -10,8 +10,8 @@ import { $, activeTone, api, app, escapeHtml, fmtTime, prefs, type Score, segmen
 import { expectScale, setupFretboard } from './fretboardPanel';
 import { engraving } from './library';
 import { clearLoop, renderSavedLoops, setLoopBars, setLooping } from './loops';
-import { refreshTargets, setWait, waitOn } from './mic';
-import { setSoloModal, soloOn, stopSolo } from './solo';
+import { refreshTargets, setWait, waitWanted } from './mic';
+import { setSoloModal, stopSolo } from './solo';
 import { barNotes, overview, practiceLog, scaleControls } from './parts';
 import { setOriginalTempo, setSpeed, updatePitchUi } from './practice';
 import { setProgress } from './progress';
@@ -200,6 +200,9 @@ function keySignatureText(ks: number, type: number) {
 
 export function init() {
   api.scoreLoaded.on((score) => {
+    // The synth keeps mute and solo per MIDI channel, not per song: without this, a track muted in
+    // the last song silences whatever uses its channel here. midiLoad puts this song's own back.
+    api.player?.resetChannelStates();
     unpackTitle(score);
     app.classList.remove('no-score');
     $('songTitle').textContent = score.title || state.fileName.replace(/\.[^.]+$/, '');
@@ -251,8 +254,8 @@ export function init() {
       if (t) rewriteTrack(t);
     }
 
-    if (waitOn()) setWait(false);
-    if (soloOn()) stopSolo(false);
+    if (waitWanted()) setWait(false);
+    stopSolo(false);
     if (!$('soloModal').hidden) setSoloModal(false);
     if (!$('syncModal').hidden) closeSync();
     if (!$('progressModal').hidden) setProgress(false);

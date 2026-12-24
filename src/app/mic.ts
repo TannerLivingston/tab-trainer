@@ -24,7 +24,7 @@ async function ensureMic() {
   if (listener.running) return true;
   try {
     await listener.start();
-    return true;
+    return listener.running; // false if it was stopped before it opened
   } catch (err) {
     toast(micErrorMessage(err), { ms: 7000 });
     return false;
@@ -50,8 +50,28 @@ function micErrorMessage(err: unknown) {
 /** Wait mode is on: waiting for each note, or playing the target-note game. */
 export const waitOn = () => waitMode.active || targetGame.active || echoGame.active;
 
-export function releaseMic() {
-  if (!waitOn() && !drillOn() && !changesOn() && !soloOn() && $('tunerModal').hidden) listener.stop();
+/** Wait mode is on, or about to be: its input is still starting. */
+export const waitWanted = () => waitOn() || inputStarting('wait');
+
+export const toggleWait = () => setWait(!waitWanted());
+
+/** What listens to the player, besides the tuner. */
+type InputUser = 'wait' | 'drill' | 'changes' | 'solo';
+
+/** Features whose input is still starting (the permission prompt can be up for a while). */
+const starting = new Map<InputUser, symbol>();
+
+export const inputStarting = (user: InputUser) => starting.has(user);
+
+/**
+ * `user` is done with the microphone and MIDI, or no longer wants the input it asked for. Whatever
+ * nothing else is using, or waiting for, stops.
+ */
+export function releaseInput(user?: InputUser) {
+  if (user) starting.delete(user);
+  if (starting.size || waitOn() || drillOn() || changesOn() || soloOn()) return;
+  midiIn.stop();
+  if ($('tunerModal').hidden) listener.stop();
 }
 
 function muteForWait(on: boolean) {
@@ -74,8 +94,20 @@ export function moveWaitMute() {
   waitMode.build();
 }
 
-/** Start whichever input wait mode listens to. Returns a description, or null if it can't listen. */
-export async function startWaitInput(): Promise<string | null> {
+/**
+ * Start whichever input wait mode listens to, for `user`. Returns a description, null if it can't
+ * listen (it has said why), or undefined if `user` was turned off, or asked again, in the meantime.
+ */
+export async function startInput(user: InputUser): Promise<string | null | undefined> {
+  const claim = Symbol(user);
+  starting.set(user, claim);
+  const how = await openInput();
+  if (starting.get(user) !== claim) return undefined;
+  starting.delete(user);
+  return how;
+}
+
+async function openInput(): Promise<string | null> {
   if (prefs.waitInput === 'midi') {
     if (!MidiInput.supported) {
       toast("This browser can't use MIDI instruments (Chrome, Edge and Firefox can). Listening with the microphone instead.", { ms: 6000 });
@@ -132,7 +164,7 @@ export async function setWait(on: boolean) {
     return;
   }
   if (on && drillOn()) await setDrill(false);
-  const how = on ? await startWaitInput() : null;
+  const how = on ? await startInput('wait') : null;
   if (on && !how) return;
   if (on && echo.length) {
     resetEcho();
@@ -156,8 +188,7 @@ export async function setWait(on: boolean) {
     echoGame.stop();
     waitMode.stop();
     muteForWait(false);
-    if (!soloOn()) midiIn.stop();
-    releaseMic();
+    releaseInput('wait');
   }
   app.classList.toggle('wait-on', on);
   $('waitBtn').classList.toggle('on', on);
@@ -262,7 +293,7 @@ let tunerStrings: number[] = [];
 export function setTuner(open: boolean) {
   closePopups();
   $('tunerModal').hidden = !open;
-  if (!open) return releaseMic();
+  if (!open) return releaseInput();
   const track = api.score?.tracks[state.fbTrack];
   const staff = track?.staves[0];
   const tun = track ? tuningInfo(track) : null;
@@ -287,7 +318,7 @@ export function setTuner(open: boolean) {
       $('tunerTicks').append(l);
     }
   }
-  ensureMic().then((ok) => !ok && setTuner(false));
+  ensureMic().then((ok) => !ok && !$('tunerModal').hidden && setTuner(false));
 }
 
 let smoothCents = 0;
@@ -313,7 +344,7 @@ export function renderTuner(r: PitchReading) {
 }
 
 export function init() {
-  $('waitBtn').onclick = () => setWait(!waitOn());
+  $('waitBtn').onclick = toggleWait;
 
   api.midiLoad.on(() => {
     const ex = exerciseOf(api.score);
@@ -326,5 +357,7 @@ export function init() {
 
   $('tunerClose').onclick = () => setTuner(false);
 
-  $('tunerModal').onclick = (e) => e.target === $('tunerModal') && setTuner(false);
+  $('tunerModal').onclick = (e) => {
+    if (e.target === $('tunerModal')) setTuner(false);
+  };
 }

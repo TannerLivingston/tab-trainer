@@ -60,5 +60,7 @@ export function init() {
 
   $('progressClose').onclick = () => setProgress(false);
 
-  $('progressModal').onclick = (e) => e.target === $('progressModal') && setProgress(false);
+  $('progressModal').onclick = (e) => {
+    if (e.target === $('progressModal')) setProgress(false);
+  };
 }

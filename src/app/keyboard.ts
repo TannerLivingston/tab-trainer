@@ -4,8 +4,8 @@ import { toggleChords } from './chordSheet';
 import { setPractice } from './exercise';
 import { $, activeTone, api, app, closePopups, hasStudioBank, persistPrefs, POPUPS, prefs, state, stopPlayback, togglePlay } from './ctx';
 import { addNoteHere, clearLoop, loopBarsFromHere, moveLoop, resizeLoop, saveCurrentLoop, setLooping } from './loops';
-import { setAbout, setHelp } from './menus';
-import { setTuner, setWait, waitOn } from './mic';
+import { setAbout, setHelp, setRestore } from './menus';
+import { setTuner, toggleWait } from './mic';
 import { keyLabel, learningPedal, renderPedals, runPedal, setLearningPedal } from './pedals';
 import { setCountIn, setMetronome, setPitch, setSpeed } from './practice';
 import { setProgress } from './progress';
@@ -27,7 +27,18 @@ function isTextEntry(el: EventTarget | null) {
 
 const anyPopupOpen = () => [...POPUPS.map(([, m]) => m), 'trainerPop'].some((m) => $(m).classList.contains('open'));
 
+/**
+ * Getting around with Tab, so Space and Enter press the button that has focus. A button that was
+ * clicked or tapped has focus too, but there Space should still play the music.
+ */
+let tabbing = false;
+
+const pressable = (el: EventTarget | null) => !!(el as HTMLElement | null)?.closest?.('button, a[href], summary, input[type="checkbox"]');
+
 export function init() {
+  window.addEventListener('pointerdown', () => (tabbing = false), true);
+  window.addEventListener('keydown', (e) => e.key === 'Tab' && (tabbing = true), true);
+
   window.addEventListener('keydown', (e) => {
     if (learningPedal) {
       e.preventDefault();
@@ -51,6 +62,7 @@ export function init() {
         ['progressModal', () => setProgress(false)],
         ['soloModal', () => setSoloModal(false)],
         ['practiceModal', () => setPractice(false)],
+        ['restoreModal', () => setRestore(null)],
       ];
       const open = close.find(([id]) => !$(id).hidden);
       if (open) {
@@ -61,7 +73,8 @@ export function init() {
     }
     if (isTextEntry(e.target)) return;
     // The routine panel's buttons, checkboxes and settings, and chord cards (hear, ‹ › voicings), take Space and Enter themselves.
-    if ((e.key === ' ' || e.key === 'Enter') && (e.target as HTMLElement).closest?.('#routinePanel, .chord-card')) return;
+    // So does any button you've tabbed to.
+    if ((e.key === ' ' || e.key === 'Enter') && ((e.target as HTMLElement).closest?.('#routinePanel, .chord-card') || (tabbing && pressable(e.target)))) return;
     const pedal = (['left', 'right'] as const).find((side) => prefs.pedals[side].key === e.key && prefs.pedals[side].action !== 'none');
     if (pedal && !e.repeat && api.score) {
       e.preventDefault();
@@ -83,8 +96,8 @@ export function init() {
       if (e.key === 'Escape' || e.key === '?') setHelp(false);
       return;
     }
-    // The sound check's and Practice dialog's buttons take Space and Enter; other shortcuts wait until they're closed.
-    if (!$('soundModal').hidden || !$('practiceModal').hidden) return;
+    // These dialogs' buttons take Space and Enter; other shortcuts wait until they're closed.
+    if (['soundModal', 'practiceModal', 'aboutModal', 'restoreModal'].some((id) => !$(id).hidden)) return;
     if (!$('tunerModal').hidden) {
       if (e.key === 'Escape' || e.key.toLowerCase() === 'u') setTuner(false);
       return;
@@ -120,7 +133,7 @@ export function init() {
       x: () => api.score && editSection(Math.max(0, state.currentBar)),
       n: addNoteHere,
       p: () => setProgress(true),
-      w: () => setWait(!waitOn()),
+      w: toggleWait,
       r: () => toggleSolo(),
       u: () => setTuner(true),
       t: () => {

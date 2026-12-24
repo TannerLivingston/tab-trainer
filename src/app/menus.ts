@@ -1,5 +1,5 @@
 // Menus and dialogs: popups, print, backup/restore, MIDI export, install, help, about.
-import { makeBackup, restoreBackup } from '../storage';
+import { type BackupContents, makeBackup, readBackup, restoreBackup } from '../storage';
 import { toast } from '../toast';
 import { $, api, closePopups, persistPrefs, POPUPS, prefs, THEMES } from './ctx';
 import { loadBytes, renderLibrary } from './library';
@@ -19,6 +19,46 @@ export function setHelp(open: boolean) {
 export function setAbout(open: boolean) {
   $('aboutModal').hidden = !open;
   closePopups();
+}
+
+/** Download everything kept in this browser as a file. Returns how many items it holds. */
+function saveBackup() {
+  persistSong();
+  practiceLog.flush();
+  const backup = makeBackup();
+  const url = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 1)], { type: 'application/json' }));
+  const a = Object.assign(document.createElement('a'), { href: url, download: `tab-trainer-backup-${backup.exportedAt.slice(0, 10)}.json` });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return Object.keys(backup.data).length;
+}
+
+/** The backup waiting for a yes in the restore dialog. */
+let toRestore: BackupContents | null = null;
+
+/** Ask before a backup replaces what's here; null closes the dialog. */
+export function setRestore(backup: BackupContents | null) {
+  toRestore = backup;
+  if (backup) {
+    const when = backup.exportedAt?.toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
+    const songs = `${backup.songs} song${backup.songs === 1 ? '' : 's'}`;
+    $('restoreWhat').textContent = `This backup ${when ? `is from ${when} and ` : ''}has practice data for ${songs}.`;
+    $<HTMLInputElement>('restoreCopy').checked = true;
+  }
+  $('restoreModal').hidden = !backup;
+}
+
+function restoreNow() {
+  if (!toRestore) return;
+  try {
+    if ($<HTMLInputElement>('restoreCopy').checked) saveBackup();
+    restoreBackup(toRestore.entries);
+    toast(`Restored ${toRestore.entries.length} items. Reloading…`, { ms: 2000 });
+    setTimeout(() => location.reload(), 1200);
+  } catch (err) {
+    toast(`Couldn't restore. ${(err as Error).message}`, { ms: 6000 });
+  }
+  setRestore(null);
 }
 
 export function init() {
@@ -45,14 +85,7 @@ export function init() {
 
   $('backupBtn').onclick = () => {
     closePopups();
-    persistSong();
-    practiceLog.flush();
-    const backup = makeBackup();
-    const url = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 1)], { type: 'application/json' }));
-    const a = Object.assign(document.createElement('a'), { href: url, download: `tab-trainer-backup-${backup.exportedAt.slice(0, 10)}.json` });
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    toast(`Saved a backup of ${Object.keys(backup.data).length} items (loops, notes, practice log, settings). Recordings aren't included.`, { ms: 5000 });
+    toast(`Saved a backup of ${saveBackup()} items (loops, notes, practice log, settings). Recordings aren't included.`, { ms: 5000 });
   };
 
   $('restoreBtn').onclick = () => {
@@ -66,12 +99,20 @@ export function init() {
     input.value = '';
     if (!file) return;
     try {
-      const n = restoreBackup(JSON.parse(await file.text()));
-      toast(`Restored ${n} items. Reloading…`, { ms: 2000 });
-      setTimeout(() => location.reload(), 1200);
+      setRestore(readBackup(await file.text()));
     } catch (err) {
-      toast(`Couldn't restore: ${(err as Error).message}`, { ms: 5000 });
+      toast(`Couldn't restore. ${(err as Error).message}`, { ms: 5000 });
     }
+  };
+
+  $('restoreGo').onclick = restoreNow;
+
+  $('restoreCancel').onclick = () => setRestore(null);
+
+  $('restoreClose').onclick = () => setRestore(null);
+
+  $('restoreModal').onclick = (e) => {
+    if (e.target === $('restoreModal')) setRestore(null);
   };
 
   $('midiBtn').onclick = () => {
@@ -116,11 +157,17 @@ export function init() {
 
   $('helpClose').onclick = () => setHelp(false);
 
-  $('helpModal').onclick = (e) => e.target === $('helpModal') && setHelp(false);
+  // Clicking outside a dialog closes it. These handlers mustn't return `false`: that would cancel
+  // every click inside, so links and checkboxes would do nothing.
+  $('helpModal').onclick = (e) => {
+    if (e.target === $('helpModal')) setHelp(false);
+  };
 
   $('aboutBtn').onclick = () => setAbout(true);
 
   $('aboutClose').onclick = () => setAbout(false);
 
-  $('aboutModal').onclick = (e) => e.target === $('aboutModal') && setAbout(false);
+  $('aboutModal').onclick = (e) => {
+    if (e.target === $('aboutModal')) setAbout(false);
+  };
 }

@@ -13,7 +13,7 @@ import { PracticeLog } from '../practiceLog';
 import { audition, chordCard, restoreFocus, strum } from './chordCards';
 import { $, escapeHtml, isPlaying, persistPrefs, prefs, segmented, segmentedMark, setPlaying } from './ctx';
 import { drillOn, setDrill } from './drill';
-import { releaseMic, setWait, startWaitInput, waitOn } from './mic';
+import { inputStarting, releaseInput, setWait, startInput, waitWanted } from './mic';
 import { midiIn, practiceLog } from './parts';
 
 const COUNT_IN_MS = 3000;
@@ -156,11 +156,13 @@ function status(text: string) {
 
 async function start() {
   if (phase !== 'idle' || !pair) return;
-  if (waitOn()) await setWait(false);
+  if (waitWanted()) await setWait(false);
   if (drillOn()) await setDrill(false);
   if (isPlaying()) setPlaying(false);
-  const how = await startWaitInput();
-  if (!how || $('pxChanges').hidden) return void (how && releaseInput());
+  status('Starting to listen…');
+  const how = await startInput('changes');
+  if (how === undefined) return; // stopped, or the dialog closed, before it could listen
+  if (!how) return status("Can't listen for your chords: allow the microphone or MIDI, then start again.");
   const chords = pair.chords;
   // Extensions are optional: a 13 chord counts on its shell.
   const optional = chords.map((c) => (c.chord ? optionalTones(c.chord) : [])) as [number[], number[]];
@@ -224,6 +226,10 @@ function finish() {
 
 /** Stop a round before the minute is up (or the dialog closed): nothing is logged. */
 export function stopChanges() {
+  if (inputStarting('changes')) {
+    releaseInput('changes');
+    status('');
+  }
   if (phase === 'idle') return;
   end();
   drawClock(MINUTE_MS);
@@ -239,11 +245,6 @@ function end() {
   releaseInput();
   drawBest();
   drawRecent();
-}
-
-function releaseInput() {
-  midiIn.stop();
-  releaseMic();
 }
 
 let hearingAt = 0;
@@ -273,7 +274,7 @@ function showHeard(text: string, level: number, match: boolean) {
 }
 
 export function init() {
-  $('cmStart').onclick = () => (changesOn() ? stopChanges() : start());
+  $('cmStart').onclick = () => (changesOn() || inputStarting('changes') ? stopChanges() : start());
   segmented('cmInput', prefs.waitInput, (v) => {
     prefs.waitInput = v as typeof prefs.waitInput;
     persistPrefs();

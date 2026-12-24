@@ -13,6 +13,10 @@ const scratch = mkdtempSync(join(tmpdir(), 'tab-trainer-e2e-'));
 
 const checks = [
   ['dialogs open, take focus and close', ['tests/e2e/dialogs.mjs']],
+  ['the main window from the keyboard', ['tests/e2e/keyboard.mjs']],
+  ['mute, solo and recordings leave the next song audible', ['tests/e2e/sound.mjs']],
+  ['the microphone goes off when nothing uses it', ['tests/e2e/mic-release.mjs']],
+  ['restoring a backup', ['tests/e2e/restore.mjs']],
   ['wait mode, single notes', ['tests/e2e/wait-mode.mjs', scratch, 'Ode']],
   ['wait mode, chords', ['tests/e2e/wait-mode.mjs', scratch, 'Greensleeves']],
   ['accessibility (axe-core)', ['scripts/a11y-check.mjs']],

@@ -36,6 +36,17 @@ const menuClosed = !(await page.evaluate(() => document.getElementById('displayM
 const loopKept = await page.evaluate(() => !!api.playbackRange);
 console.log(`${menuClosed && loopKept ? 'OK  ' : 'FAIL'} menu Escape: closed=${menuClosed} loopKept=${loopKept}`);
 if (!(menuClosed && loopKept)) failed++;
+// Links inside a dialog open, and clicking outside it still closes it.
+await ctx.route('https://www.alphatab.net/**', (r) => r.fulfill({ body: 'ok' }));
+await page.click('#moreBtn');
+await page.click('#aboutBtn');
+const [popup] = await Promise.all([page.waitForEvent('popup', { timeout: 5000 }).catch(() => null), page.click('#aboutModal a[href*="alphatab"]')]);
+await popup?.close();
+const stillOpen = await page.isVisible('#aboutModal');
+await page.mouse.click(5, 5);
+const closedOutside = !(await page.isVisible('#aboutModal'));
+console.log(`${popup && stillOpen && closedOutside ? 'OK  ' : 'FAIL'} about: linkOpens=${!!popup} staysOpen=${stillOpen} closedByClickOutside=${closedOutside}`);
+if (!(popup && stillOpen && closedOutside)) failed++;
 console.log(`${errors.length} page errors`);
 await browser.close();
 process.exit(failed || errors.length ? 1 : 0);

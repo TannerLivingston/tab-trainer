@@ -49,10 +49,10 @@ import { $, api, app, escapeHtml, fmtTime, isPlaying, persistPrefs, prefs, setPl
 import { changesOn, stopChanges } from './changes';
 import { drillOn, setDrill } from './drill';
 import { openExercise, openPracticeWith, setPractice } from './exercise';
-import { setWait, waitOn } from './mic';
+import { setWait, waitWanted } from './mic';
 import { practiceLog, scaleControls } from './parts';
 import { setProgress, updateGoalRing } from './progress';
-import { soloOn, stopSolo } from './solo';
+import { stopSolo } from './solo';
 import { toggleFretboard } from './view';
 
 const SAVE_KEY = 'woodshed.routine';
@@ -144,10 +144,10 @@ function showing(step: StepState): boolean {
 
 /** Stop whatever the last step left running. A solo being recorded is reviewed (that's its result). */
 async function quiet() {
-  if (soloOn()) stopSolo(true);
-  if (changesOn()) stopChanges();
+  stopSolo(true);
+  stopChanges();
   if (drillOn()) await setDrill(false);
-  if (waitOn()) await setWait(false);
+  if (waitWanted()) await setWait(false);
   if (isPlaying()) setPlaying(false);
   if (!$('practiceModal').hidden) setPractice(false);
 }

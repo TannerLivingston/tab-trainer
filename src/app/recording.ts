@@ -3,9 +3,10 @@ import * as alphaTab from '@coderline/alphatab';
 import { align, buildTimeline, recordingEnvelope } from '../autoSync';
 import { attach, deleteRecording, describeSync, detach, type Recording, saveRecording, shift, startOnly, syncFromTaps } from '../playalong';
 import { toast } from '../toast';
-import { $, api, closePopups, escapeHtml, ICONS, setPlaying, state } from './ctx';
+import { $, activeTone, api, closePopups, escapeHtml, ICONS, setPlaying, state } from './ctx';
 import { setWait, waitOn } from './mic';
 import { setCountIn } from './practice';
+import { loadSoundBank } from './song';
 
 // Audio source: the MIDI synth, or a real recording (embedded in a GP8 file, or loaded by you).
 export function updateSourceButton() {
@@ -27,8 +28,12 @@ export function setSource(recording: boolean, quiet = false) {
   if (recording && waitOn()) setWait(false);
   state.useBackingTrack = recording;
   api.stop();
-  api.settings.player.playerMode = recording ? alphaTab.PlayerMode.EnabledBackingTrack : alphaTab.PlayerMode.EnabledSynthesizer;
+  const mode = recording ? alphaTab.PlayerMode.EnabledBackingTrack : alphaTab.PlayerMode.EnabledSynthesizer;
+  const changed = api.settings.player.playerMode !== mode;
+  api.settings.player.playerMode = mode;
   api.updateSettings();
+  // Changing the mode builds a new player, and a new synth has no sounds until it's given a bank.
+  if (changed && !recording) loadSoundBank(activeTone());
   api.loadMidiForScore();
   updateSourceButton();
   if (!quiet) toast(recording ? `Playing ${state.recording ? 'your recording' : 'the original recording'}` : 'Playing the MIDI synth');
@@ -231,5 +236,7 @@ export function init() {
 
   $('syncClose').onclick = closeSync;
 
-  $('syncModal').onclick = (e) => e.target === $('syncModal') && closeSync();
+  $('syncModal').onclick = (e) => {
+    if (e.target === $('syncModal')) closeSync();
+  };
 }

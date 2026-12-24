@@ -259,7 +259,9 @@ export function init() {
     renderKeyChords();
   });
   $('practiceClose').onclick = () => setPractice(false);
-  $('practiceModal').onclick = (e) => e.target === $('practiceModal') && setPractice(false);
+  $('practiceModal').onclick = (e) => {
+    if (e.target === $('practiceModal')) setPractice(false);
+  };
   const create = () => {
     if ($<HTMLButtonElement>('pxCreate').disabled || !openExercise(current.type, current.settings)) return;
     setPractice(false);

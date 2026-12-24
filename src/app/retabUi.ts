@@ -84,9 +84,8 @@ function retabChanged(message: string) {
 function describeResult(r: ReturnType<typeof retab> | null) {
   if (!r) return '';
   const extra = [
-    r.octaveUp ? `${r.octaveUp} out-of-range notes raised an octave` : '',
+    r.octaveMoved ? `${r.octaveMoved} moved an octave, as this tuning can't play them as written` : '',
     r.harmonicsChanged ? `${r.harmonicsChanged} natural harmonics can't keep their pitch` : '',
-    r.unplaced ? `${r.unplaced} notes have no free string` : '',
     r.outOfPosition ? `${r.outOfPosition} notes don't fit the position` : '',
   ].filter(Boolean);
   return `${r.moved} notes moved${extra.length ? ` (${extra.join('; ')})` : ''}`;

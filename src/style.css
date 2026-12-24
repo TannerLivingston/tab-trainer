@@ -1142,6 +1142,9 @@ input[type='range']:focus-visible { outline-offset: 4px; }
 .px-foot .btn { height: 34px; padding: 0 18px; }
 .px-foot .btn:disabled { opacity: .5; cursor: not-allowed; }
 
+/* Restore a backup */
+.rs-copy { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+
 /* One-minute changes, in the Practice dialog */
 .px-changes { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
 .px-changes h3 { margin: 0 0 10px; font-size: 13px; }

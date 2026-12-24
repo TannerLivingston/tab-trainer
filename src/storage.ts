@@ -251,17 +251,49 @@ export function makeBackup(): Backup {
   return { app: 'woodshed', version: 1, exportedAt: new Date().toISOString(), data };
 }
 
-/** Writes a backup's entries (overwriting same keys). Returns how many were restored. */
-export function restoreBackup(json: unknown): number {
-  const b = json as Partial<Backup>;
-  if (!b || b.app !== 'woodshed' || typeof b.data !== 'object' || !b.data) throw new Error('Not a Tab Trainer backup file');
-  // Validate everything before touching storage, so a bad file can't leave a half-restore.
+export interface BackupContents {
+  entries: [string, string][];
+  /** When it was made, or null if the file doesn't say. */
+  exportedAt: Date | null;
+  songs: number;
+}
+
+/** Read and check a backup file. Throws, with a message to show, if it isn't one. */
+export function readBackup(text: string): BackupContents {
+  const bad = () => new Error("This isn't a Tab Trainer backup file.");
+  let b: Partial<Backup> | null;
+  try {
+    b = JSON.parse(text) as Partial<Backup> | null;
+  } catch {
+    throw bad();
+  }
+  if (!b || b.app !== 'woodshed' || typeof b.data !== 'object' || !b.data) throw bad();
   const entries = Object.entries(b.data).filter(([k, v]) => k.startsWith('woodshed.') && typeof v === 'string') as [string, string][];
-  for (const [, v] of entries) JSON.parse(v); // every stored value is JSON
-  if (!entries.length) throw new Error('The backup is empty');
-  // Pending debounced saves from this page would overwrite what we restore; stop them.
+  if (!entries.length) throw new Error('This backup is empty.');
+  try {
+    for (const [, v] of entries) JSON.parse(v); // every stored value is JSON
+  } catch {
+    throw new Error('This backup file is damaged.');
+  }
+  const at = new Date(b.exportedAt ?? '');
+  return { entries, exportedAt: Number.isNaN(at.getTime()) ? null : at, songs: entries.filter(([k]) => k.startsWith('woodshed.song.')).length };
+}
+
+/**
+ * Write a backup's entries over what's here, all of them or none: if they don't fit, everything is
+ * put back and saving carries on. Once they're in, nothing more is saved until the page reloads.
+ */
+export function restoreBackup(entries: [string, string][]) {
+  const before = entries.map(([k]) => [k, localStorage.getItem(k)] as const);
+  try {
+    for (const [k, v] of entries) localStorage.setItem(k, v);
+  } catch {
+    // Make room first, so putting the old values back can't run out of space as well.
+    for (const [k] of entries) localStorage.removeItem(k);
+    for (const [k, v] of before) if (v !== null) localStorage.setItem(k, v);
+    throw new Error("There isn't enough storage space in this browser for this backup. Nothing was changed.");
+  }
+  // Pending debounced saves from this page would overwrite what was restored; stop them.
   clearTimeout(songTimer);
   frozen = true;
-  for (const [k, v] of entries) localStorage.setItem(k, v);
-  return entries.length;
 }

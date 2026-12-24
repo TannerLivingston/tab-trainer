@@ -12,7 +12,7 @@ import { accuracy } from '../targetGame';
 import { noteName, tuningInfo } from '../tuning';
 import { $, api, escapeHtml, state } from './ctx';
 import { spellPc } from './fretboardAids';
-import { releaseMic, setWait, startWaitInput, waitOn } from './mic';
+import { releaseInput, setWait, startInput, waitWanted } from './mic';
 import { fretboard, midiIn, practiceLog, scaleControls } from './parts';
 
 /** The neck the questions are about: the fretboard's track (or standard tuning with no song), and the scale shape on show. */
@@ -111,18 +111,16 @@ export async function setDrill(on: boolean) {
   marks = [];
   if (on) {
     if (!neck()) return;
-    if (waitOn()) await setWait(false);
+    if (waitWanted()) await setWait(false);
     drill.start();
     showDrill(true);
     // Listen as wait mode does; if the input can't start, clicking the neck still answers.
-    const how = await startWaitInput();
-    if (!drill.active) return releaseMic();
-    if (!how) toast('You can still answer by clicking the notes on the neck.', { ms: 4000 });
+    const how = await startInput('drill');
+    if (how === null) toast('You can still answer by clicking the notes on the neck.', { ms: 4000 });
   } else {
     drill.stop();
     fretboard.setMarks([]);
-    midiIn.stop();
-    releaseMic();
+    releaseInput('drill');
     showDrill(false);
   }
 }

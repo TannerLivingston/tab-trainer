@@ -14,12 +14,18 @@ export class MidiInput {
 
   /** Start listening to every connected input (and any plugged in later). Returns their names. */
   async start(): Promise<string[]> {
+    this.running = true;
     if (!this.access) {
-      this.access = await navigator.requestMIDIAccess();
+      try {
+        this.access = await navigator.requestMIDIAccess();
+      } catch (err) {
+        this.running = false;
+        throw err;
+      }
       this.access.onstatechange = () => this.running && this.bind();
     }
-    this.running = true;
-    this.bind();
+    // stop() may have been called while the permission prompt was up.
+    if (this.running) this.bind();
     return this.devices;
   }
 

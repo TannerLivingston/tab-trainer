@@ -231,7 +231,9 @@ export function setSoundCheck(open: boolean) {
 export function init() {
   $('soundCheckBtn').onclick = () => setSoundCheck(true);
   $('soundClose').onclick = () => setSoundCheck(false);
-  $('soundModal').onclick = (e) => e.target === $('soundModal') && setSoundCheck(false);
+  $('soundModal').onclick = (e) => {
+    if (e.target === $('soundModal')) setSoundCheck(false);
+  };
   segmented('audioRoute', prefs.audioOutput, (v) => {
     useBackupRoute(v === 'element');
     resumeOutput();

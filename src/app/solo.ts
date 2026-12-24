@@ -12,11 +12,10 @@ import { type HeatSpot, pct, reviewSolo, type SoloContext, SoloRecorder, type So
 import { toast } from '../toast';
 import { noteName, tuningInfo } from '../tuning';
 import { $, api, closePopups, escapeHtml, isPlaying, setPlaying, state } from './ctx';
-import { changesOn } from './changes';
 import { drillOn, setDrill } from './drill';
 import { chordSpans, spellPc } from './fretboardAids';
-import { releaseMic, startWaitInput, waitOn } from './mic';
-import { midiIn, practiceLog, scaleControls } from './parts';
+import { inputStarting, releaseInput, startInput } from './mic';
+import { practiceLog, scaleControls } from './parts';
 
 let recorder: SoloRecorder | null = null;
 
@@ -77,7 +76,7 @@ export async function startSolo() {
     return;
   }
   if (drillOn()) await setDrill(false);
-  const how = await startWaitInput();
+  const how = await startInput('solo');
   if (!how) return;
   recorder = new SoloRecorder();
   renderButton();
@@ -90,12 +89,12 @@ export async function startSolo() {
  * just drop it (another song was opened).
  */
 export function stopSolo(review = true) {
+  if (inputStarting('solo')) releaseInput('solo');
   const rec = recorder;
   if (!rec) return;
   recorder = null;
   renderButton();
-  if (!waitOn() && !drillOn() && !changesOn()) midiIn.stop();
-  releaseMic();
+  releaseInput();
   if (!review || !api.score) return;
   if (isPlaying()) setPlaying(false);
   const ctx = soloContext();
@@ -110,7 +109,8 @@ export function stopSolo(review = true) {
   showReviews(kept[0]?.at === summary.at ? kept : [summary]);
 }
 
-export const toggleSolo = () => (recorder ? stopSolo() : startSolo());
+/** Pressed again while the microphone is still starting, it changes its mind. */
+export const toggleSolo = () => (recorder || inputStarting('solo') ? stopSolo() : startSolo());
 
 export function soloPitch(r: PitchReading) {
   if (!recorder || !isPlaying()) return;
@@ -224,7 +224,9 @@ function heatmap(heat: HeatSpot[], strings: number[]) {
 export function init() {
   $('soloBtn').onclick = () => toggleSolo();
   $('soloClose').onclick = () => setSoloModal(false);
-  $('soloModal').onclick = (e) => e.target === $('soloModal') && setSoloModal(false);
+  $('soloModal').onclick = (e) => {
+    if (e.target === $('soloModal')) setSoloModal(false);
+  };
   $('soloAgain').onclick = () => {
     setSoloModal(false);
     startSolo();

@@ -606,6 +606,19 @@
       </div>
     </div>
 
+    <div class="modal" id="restoreModal" hidden>
+      <div class="modal-card">
+        <div class="modal-head"><h2>Restore this backup?</h2><button class="icon-btn" id="restoreClose" title="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg></button></div>
+        <p id="restoreWhat"></p>
+        <p>It replaces your settings and practice history, and the saved loops, notes and sections of the songs in it. This can't be undone, so keep a copy of what's here now.</p>
+        <label class="rs-copy"><input type="checkbox" id="restoreCopy" checked /> Save a backup of what's here first</label>
+        <div class="px-foot">
+          <button class="btn" id="restoreCancel">Cancel</button>
+          <button class="btn primary" id="restoreGo">Restore</button>
+        </div>
+      </div>
+    </div>
+
     <div class="modal" id="aboutModal" hidden>
       <div class="modal-card about-card">
         <div class="modal-head"><h2>About Tab Trainer</h2><button class="icon-btn" id="aboutClose" title="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg></button></div>

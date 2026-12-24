@@ -1,6 +1,8 @@
 // Re-tab a track: every note keeps its pitch but may move to another string/fret. Used to read a tab
 // written for another tuning (an E♭-standard tab on a standard guitar), and to re-finger a passage
-// into one hand position or with as little hand movement as possible.
+// into one hand position or with as little hand movement as possible. A chord the target tuning can't
+// play as written (open G in E♭ has no six-string fingering in standard) keeps its notes' names, with
+// as few of them as possible moved by an octave.
 import * as alphaTab from '@coderline/alphatab';
 
 type Track = alphaTab.model.Track;
@@ -53,10 +55,9 @@ export const originalTuning = (track: Track) => originals.get(track)?.tuning ?? 
 
 export interface RetabResult {
   moved: number;
-  octaveUp: number;
+  /** Notes moved by an octave (or more), because the target tuning can't play them as written. */
+  octaveMoved: number;
   harmonicsChanged: number;
-  /** Notes with no free string in the target tuning (left where they were). */
-  unplaced: number;
   /** With a position fingering: notes that had to be played outside it. */
   outOfPosition: number;
 }
@@ -76,8 +77,9 @@ interface Item {
   note: Note;
   /** String index in the original tuning. */
   idx: number;
+  /** Fingered pitch as written: open string + fret (ignoring capo and harmonics, which ride along). */
+  pitch: number;
   options: Spot[];
-  octaveUp: boolean;
 }
 interface Candidate {
   spots: Spot[];
@@ -94,6 +96,12 @@ interface State {
   cost: number;
   prev: State | null;
 }
+/** What moving a note by an octave costs, and what it costs more for a chord's lowest or highest note. */
+const OCTAVE_COST = 8;
+const OUTER_COST = 6;
+/** Moving a note onto a pitch the chord already has. */
+const DOUBLED_COST = 4;
+
 /** Frets the hand covers without moving (index to little finger). */
 const REACH = 3;
 
@@ -114,7 +122,9 @@ export function retab(track: Track, target: number[], opts: RetabOptions = {}): 
   const sameTuning = target.length === n && target.every((t, i) => t === from[i]);
   const fingering = opts.fingering ?? null;
   const inRange = (bar: number) => !opts.bars || (bar >= opts.bars.start && bar <= opts.bars.end);
-  const result: RetabResult = { moved: 0, octaveUp: 0, harmonicsChanged: 0, unplaced: 0, outOfPosition: 0 };
+  const result: RetabResult = { moved: 0, octaveMoved: 0, harmonicsChanged: 0, outOfPosition: 0 };
+  /** Notes of the beats that needed octave moves: a note tied to one has to follow it. */
+  const shifted = new Set<Note>();
 
   for (const st of track.staves) {
     const voices = Math.max(0, ...st.bars.map((b) => b.voices.length));
@@ -133,22 +143,22 @@ export function retab(track: Track, target: number[], opts: RetabOptions = {}): 
       const active = !!fingering && inRange(beat.voice.bar.index);
       const fixed = sameTuning && !active;
       const items = notes.map((note) => itemFor(note, fixed));
-      for (const it of items) if (!it.options.length) result.unplaced++;
-      const placeable = items.filter((it) => it.options.length);
-      const cands = candidates(placeable, active);
+      for (const it of items) if (it.note.isTieDestination && it.note.tieOrigin && shifted.has(it.note.tieOrigin)) follow(it, states);
+      let cands = candidates(items, active);
       if (!cands.length) {
-        result.unplaced += placeable.length;
-        continue;
-      }
+        cands = octaveCandidates(items, active);
+        for (const it of items) shifted.add(it.note);
+      } else for (const it of items) if (it.note.tieOrigin && shifted.has(it.note.tieOrigin)) shifted.add(it.note);
+      if (!cands.length) continue; // more notes than strings (a damaged file): leave this beat alone
       const next: State[] = [];
       for (const cand of cands) {
         // Where the hand ends up matters later, so keep the best way to reach each hand position.
         const byHand = new Map<number, State>();
         for (const p of states) {
-          const cost = p.cost + cand.local + transition(p, cand, placeable, active);
+          const cost = p.cost + cand.local + transition(p, cand, items, active);
           const hand = moveHand(p.hand, cand);
           const seen = byHand.get(hand);
-          if (!seen || cost < seen.cost) byHand.set(hand, { cand, items: placeable, hand, cost, prev: p });
+          if (!seen || cost < seen.cost) byHand.set(hand, { cand, items, hand, cost, prev: p });
         }
         next.push(...byHand.values());
       }
@@ -160,7 +170,7 @@ export function retab(track: Track, target: number[], opts: RetabOptions = {}): 
       s.items.forEach((it, k) => {
         const spot = s!.cand.spots[k];
         orig.notes.set(it.note, { string: it.note.string, fret: it.note.fret });
-        if (it.octaveUp) result.octaveUp++;
+        if (target[spot.i] + spot.fret !== it.pitch) result.octaveMoved++;
         if (it.note.harmonicType === HT.Natural && spot.fret !== it.note.fret) result.harmonicsChanged++;
         if (spot.i !== it.idx || spot.fret !== it.note.fret) result.moved++;
         if (fingering?.mode === 'position' && inRange(it.note.beat.voice.bar.index) && spot.fret > 0 && positionCost(spot.fret) > 1) result.outOfPosition++;
@@ -172,23 +182,32 @@ export function retab(track: Track, target: number[], opts: RetabOptions = {}): 
 
   function itemFor(note: Note, fixed: boolean): Item {
     const idx = n - note.string;
-    if (fixed) return { note, idx, options: [{ i: idx, fret: note.fret }], octaveUp: false };
-    // Fingered pitch: open string + fret (ignoring capo and harmonics, which ride along).
     const pitch = from[idx] + note.fret;
-    const spots = (p: number) => target.map((open, i) => ({ i, fret: p - open })).filter((o) => o.fret >= 0 && o.fret <= MAX_FRET);
-    let options = spots(pitch);
-    let octaveUp = false;
-    if (!options.length) {
-      // Below the target's range: play it an octave up rather than lose it.
-      options = spots(pitch + 12);
-      octaveUp = options.length > 0;
-    }
+    if (fixed) return { note, idx, pitch, options: [{ i: idx, fret: note.fret }] };
+    // Outside the target's range (too low, or past the last fret): the nearest octave that's in it.
+    let options: Spot[] = [];
+    for (let oct = 0; !options.length && oct <= 5; oct++) options = [...spotsFor(pitch + 12 * oct), ...(oct ? spotsFor(pitch - 12 * oct) : [])];
     // A natural harmonic's pitch belongs to its string: keep the string.
     if (note.harmonicType === HT.Natural) {
       const same = options.filter((o) => o.i === idx);
       if (same.length) options = same;
     }
-    return { note, idx, options, octaveUp };
+    return { note, idx, pitch, options };
+  }
+
+  /** Everywhere `pitch` can be played in the target tuning. */
+  function spotsFor(pitch: number): Spot[] {
+    return target.map((open, i) => ({ i, fret: pitch - open })).filter((o) => o.fret >= 0 && o.fret <= MAX_FRET);
+  }
+
+  /** A note tied to one that may have moved an octave can only be where that one is. */
+  function follow(it: Item, states: State[]) {
+    const spots = new Map<string, Spot>();
+    for (const s of states) {
+      const j = s.items.findIndex((p) => p.note === it.note.tieOrigin);
+      if (j >= 0) spots.set(`${s.cand.spots[j].i}:${s.cand.spots[j].fret}`, s.cand.spots[j]);
+    }
+    if (spots.size) it.options = [...spots.values()];
   }
 
   function positionCost(fret: number) {
@@ -199,15 +218,36 @@ export function retab(track: Track, target: number[], opts: RetabOptions = {}): 
     return 4 * (fret < p ? p - fret : fret - p - 3);
   }
 
-  /** Every way to put this beat's notes on distinct strings, cheapest first. */
-  function candidates(items: Item[], active: boolean): Candidate[] {
+  /**
+   * Fingerings for a beat whose notes don't all fit on distinct strings at their own pitches: as few
+   * of them as possible (or one more, if that's easier to play) move by an octave or more. There is
+   * always one, as every string has every note name within its first twelve frets.
+   */
+  function octaveCandidates(items: Item[], active: boolean): Candidate[] {
+    const wide = items.map((it) => {
+      const moved = [1, 2, 3, 4, 5].flatMap((oct) => [...spotsFor(it.pitch + 12 * oct), ...spotsFor(it.pitch - 12 * oct)]);
+      return { ...it, options: [...it.options, ...moved.filter((m) => !it.options.some((o) => o.i === m.i && o.fret === m.fret))] };
+    });
+    for (let moves = 1; moves <= items.length; moves++) {
+      const found = candidates(wide, active, moves);
+      if (found.length) return moves < items.length ? candidates(wide, active, moves + 1) : found;
+    }
+    return [];
+  }
+
+  /**
+   * Every way to put this beat's notes on distinct strings, cheapest first. With `moves`, up to that
+   * many notes may be at another octave than written.
+   */
+  function candidates(items: Item[], active: boolean, moves?: number): Candidate[] {
     const out: Candidate[] = [];
     const used = new Set<number>();
     const spots: Spot[] = [];
     // Fewest options first, so dead ends show up early.
     const order = items.map((_, k) => k).sort((a, b) => items[a].options.length - items[b].options.length);
-    const walk = (d: number) => {
-      if (out.length >= MAX_CANDIDATES * 8) return;
+    const limit = MAX_CANDIDATES * (moves === undefined ? 8 : 200);
+    const walk = (d: number, left: number) => {
+      if (out.length >= limit) return;
       if (d === order.length) {
         const placed = order.map((k, j) => [k, spots[j]] as const).sort((a, b) => a[0] - b[0]).map(([, s]) => s);
         out.push(score(items, placed, active));
@@ -215,14 +255,16 @@ export function retab(track: Track, target: number[], opts: RetabOptions = {}): 
       }
       for (const o of items[order[d]].options) {
         if (used.has(o.i)) continue;
+        const moved = moves !== undefined && target[o.i] + o.fret !== items[order[d]].pitch ? 1 : 0;
+        if (moved > left) continue;
         used.add(o.i);
         spots.push(o);
-        walk(d + 1);
+        walk(d + 1, left - moved);
         spots.pop();
         used.delete(o.i);
       }
     };
-    walk(0);
+    walk(0, moves ?? 0);
     out.sort((a, b) => a.local - b.local);
     return out.slice(0, MAX_CANDIDATES);
   }
@@ -238,6 +280,15 @@ export function retab(track: Track, target: number[], opts: RetabOptions = {}): 
       else local += 0.03 * s.fret + (active ? positionCost(s.fret) : 0);
       // Without a fingering preference, keep the shapes as written where the tuning allows.
       if (!active && s.i === items[k].idx) local -= 1.5;
+    });
+    // Octave moves: prefer inner notes, so the bass and the top line stay where they were.
+    const written = items.map((it) => it.pitch);
+    spots.forEach((s, k) => {
+      const pitch = target[s.i] + s.fret;
+      if (pitch === written[k]) return;
+      local += (OCTAVE_COST * Math.abs(pitch - written[k])) / 12;
+      if (items.length > 1 && (written[k] === Math.min(...written) || written[k] === Math.max(...written))) local += OUTER_COST;
+      if (spots.some((o, j) => j !== k && target[o.i] + o.fret === pitch)) local += DOUBLED_COST;
     });
     return { spots, local, low, high };
   }

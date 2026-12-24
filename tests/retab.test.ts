@@ -26,9 +26,10 @@ describe.each(sampleFiles())('retab %s', (file) => {
       strings.set(note.beat, used);
     }
     const changed = before.filter((b) => b.note.fret >= 0 && b.note.realValue !== b.pitch);
-    // Only natural harmonics (pitch tied to the string) and reported octave/unplaced notes may differ.
+    // Only natural harmonics (pitch tied to the string) and reported octave moves may differ.
     const unexplained = changed.filter((b) => b.note.harmonicType !== NATURAL);
-    expect(unexplained.length).toBeLessThanOrEqual(result.octaveUp + result.unplaced);
+    expect(unexplained.length).toBeLessThanOrEqual(result.octaveMoved);
+    for (const b of unexplained) expect(Math.abs(b.note.realValue - b.pitch) % 12).toBe(0);
 
     restore(track);
     for (const b of before) {
@@ -100,5 +101,64 @@ describe('fingering', () => {
         restore(track);
       }
     }
+  });
+});
+
+describe('chords the target tuning cannot play as written', () => {
+  const preset = (name: string) => PRESETS.find((p) => p.name === name)!.tuning;
+  // Frets from the lowest string up; x = not played.
+  const SHAPES = { G: '320003', E: '022100', Em: '022000', G7: '320001', Em7: '022030', F: '133211', C: 'x32010', D: 'xx0232', Am: 'x02210' };
+  const chordTrack = (tuning: number[], ...beats: string[]) => {
+    const names = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+    const tex = `\\tuning ${tuning.map((m) => `${names[m % 12]}${Math.floor(m / 12) - 1}`).join(' ')}\n.\n${beats.join(' ')}`;
+    const importer = new alphaTab.importer.AlphaTexImporter();
+    importer.initFromString(tex, new alphaTab.Settings());
+    return importer.readScore().tracks[0];
+  };
+  const chord = (frets: string, tie = false) =>
+    `(${[...frets].map((f, i) => (f === 'x' ? '' : `${tie ? '-' : f}.${6 - i}`)).filter(Boolean).join(' ')}).2`;
+  const pitches = (track: alphaTab.model.Track) => track.staves[0].bars.flatMap((b) => b.voices[0].beats).map((b) => b.notes.map((n) => n.realValue));
+
+  it.each(['E♭ Standard', 'D Standard'].flatMap((from) => Object.entries(SHAPES).map(([name, frets]) => [from, name, frets])))('%s → Standard: %s stays the same chord and playable', (from, _name, frets) => {
+    const track = chordTrack(preset(from), chord(frets));
+    const [before] = pitches(track);
+    const result = retab(track, preset('Standard (E)'));
+    const [after] = pitches(track);
+    const notes = track.staves[0].bars[0].voices[0].beats[0].notes;
+    expect(after.map((p) => p % 12)).toEqual(before.map((p) => p % 12));
+    expect(after.filter((p, i) => p !== before[i]).length).toBe(result.octaveMoved);
+    // The bass note stays the bass, if a standard guitar goes that low.
+    if (Math.min(...before) >= 40) expect(Math.min(...after)).toBe(Math.min(...before));
+    expect(new Set(notes.map((n) => n.string)).size).toBe(notes.length);
+    const fretted = notes.filter((n) => n.fret > 0).map((n) => n.fret);
+    expect(Math.max(...fretted) - Math.min(...fretted)).toBeLessThanOrEqual(5);
+    restore(track);
+    expect(pitches(track)[0]).toEqual(before);
+  });
+
+  it('a chord tied over from one that moved stays on the same strings and frets', () => {
+    const track = chordTrack(preset('E♭ Standard'), chord(SHAPES.G), chord(SHAPES.G, true));
+    expect(retab(track, preset('Standard (E)')).octaveMoved).toBeGreaterThan(0);
+    const tied = [...notesOf(track)].map((x) => x.note).filter((n) => n.isTieDestination);
+    expect(tied).toHaveLength(6);
+    for (const n of tied) expect([n.string, n.fret]).toEqual([n.tieOrigin!.string, n.tieOrigin!.fret]);
+  });
+
+  it('a beat with more notes than strings does not stop the rest being re-tabbed', () => {
+    const track = chordTrack(preset('E♭ Standard'), chord(SHAPES.C), chord(SHAPES.G));
+    const [first, second] = track.staves[0].bars[0].voices[0].beats;
+    const before = first.notes.map((n) => n.realValue);
+    const extra = new alphaTab.model.Note();
+    Object.assign(extra, { string: 1, fret: 5 });
+    second.addNote(extra);
+    retab(track, preset('Standard (E)'));
+    expect(first.notes.map((n) => n.realValue)).toEqual(before);
+  });
+
+  it('a note past the last fret comes down an octave', () => {
+    const track = chordTrack(preset('Standard (E)'), '24.1.4');
+    const result = retab(track, preset('D Standard'));
+    expect(pitches(track)[0]).toEqual([76]);
+    expect(result.octaveMoved).toBe(1);
   });
 });

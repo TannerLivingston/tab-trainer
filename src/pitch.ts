@@ -96,15 +96,35 @@ export class PitchListener {
   private ctx: AudioContext | null = null;
   private stream: MediaStream | null = null;
   private timer = 0;
+  /** The microphone being opened, which can take as long as the permission prompt is up. */
+  private opening: Promise<void> | null = null;
+  /** Cleared by stop(), so a microphone that opens after that is let go again. */
+  private wanted = false;
   running = false;
 
   constructor(private onReading: (r: PitchReading) => void) {}
 
-  async start() {
-    if (this.running) return;
-    this.stream = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
-    });
+  /** Open the microphone. If stop() is called before it opens, this resolves with `running` false. */
+  start(): Promise<void> {
+    this.wanted = true;
+    if (this.running) return Promise.resolve();
+    // Callers that overlap share one microphone: a second stream would never be stopped.
+    return (this.opening ??= this.open().finally(() => (this.opening = null)));
+  }
+
+  private async open() {
+    let stream: MediaStream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+      });
+    } catch (err) {
+      if (!this.wanted) return; // nobody is waiting for it any more
+      this.wanted = false;
+      throw err;
+    }
+    if (!this.wanted) return stream.getTracks().forEach((t) => t.stop());
+    this.stream = stream;
     this.ctx = new AudioContext();
     const src = this.ctx.createMediaStreamSource(this.stream);
     const analyser = this.ctx.createAnalyser();
@@ -160,6 +180,7 @@ export class PitchListener {
   }
 
   stop() {
+    this.wanted = false;
     this.running = false;
     clearInterval(this.timer);
     this.stream?.getTracks().forEach((t) => t.stop());
