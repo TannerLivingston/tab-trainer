@@ -36,7 +36,7 @@ check((await log()) === mine, 'and nothing has changed yet');
 await page.keyboard.press('Escape');
 check(!(await page.isVisible('#restoreModal')) && (await log()) === mine, 'Escape leaves everything as it was');
 
-await choose(backup({ 'woodshed.song.huge': JSON.stringify('x'.repeat(6_000_000)) }));
+await choose(backup({ 'woodshed.song.huge': JSON.stringify({ sections: [{ bar: 0, name: 'x'.repeat(6_000_000) }] }) }));
 await page.uncheck('#restoreCopy');
 await page.click('#restoreGo');
 await page.waitForTimeout(400);

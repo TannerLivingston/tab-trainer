@@ -42,7 +42,7 @@ export function setRestore(backup: BackupContents | null) {
   if (backup) {
     const when = backup.exportedAt?.toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
     const songs = `${backup.songs} song${backup.songs === 1 ? '' : 's'}`;
-    $('restoreWhat').textContent = `This backup ${when ? `is from ${when} and ` : ''}has practice data for ${songs}.`;
+    $('restoreWhat').textContent = `This backup ${when ? `is from ${when} and ` : ''}has practice data for ${songs}.${backup.damaged ? ' Parts of the file are damaged and will be left out.' : ''}`;
     $<HTMLInputElement>('restoreCopy').checked = true;
   }
   $('restoreModal').hidden = !backup;

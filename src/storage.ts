@@ -1,3 +1,4 @@
+import { checkEntry } from './backupCheck';
 import type { BarNote } from './notes';
 import type { Fingering } from './retab';
 import type { ScaleSetting } from './scaleControls';
@@ -256,9 +257,14 @@ export interface BackupContents {
   /** When it was made, or null if the file doesn't say. */
   exportedAt: Date | null;
   songs: number;
+  /** Some of it wasn't what the app saves, and has been left out. */
+  damaged: boolean;
 }
 
-/** Read and check a backup file. Throws, with a message to show, if it isn't one. */
+/**
+ * Read and check a backup file: only what the app could have saved itself comes back, so nothing in
+ * the file can run as code. Throws, with a message to show, if it isn't a backup.
+ */
 export function readBackup(text: string): BackupContents {
   const bad = () => new Error("This isn't a Tab Trainer backup file.");
   let b: Partial<Backup> | null;
@@ -268,15 +274,22 @@ export function readBackup(text: string): BackupContents {
     throw bad();
   }
   if (!b || b.app !== 'woodshed' || typeof b.data !== 'object' || !b.data) throw bad();
-  const entries = Object.entries(b.data).filter(([k, v]) => k.startsWith('woodshed.') && typeof v === 'string') as [string, string][];
-  if (!entries.length) throw new Error('This backup is empty.');
+  const stored = Object.entries(b.data).filter(([k, v]) => k.startsWith('woodshed.') && typeof v === 'string') as [string, string][];
+  if (!stored.length) throw new Error('This backup is empty.');
+  const entries: [string, string][] = [];
+  let damaged = false;
   try {
-    for (const [, v] of entries) JSON.parse(v); // every stored value is JSON
+    for (const [k, v] of stored) {
+      const checked = checkEntry(k, JSON.parse(v)); // every stored value is JSON
+      damaged ||= checked.damaged;
+      if (checked.value !== undefined) entries.push([k, JSON.stringify(checked.value)]);
+    }
   } catch {
-    throw new Error('This backup file is damaged.');
+    entries.length = 0;
   }
+  if (!entries.length) throw new Error('This backup file is damaged.');
   const at = new Date(b.exportedAt ?? '');
-  return { entries, exportedAt: Number.isNaN(at.getTime()) ? null : at, songs: entries.filter(([k]) => k.startsWith('woodshed.song.')).length };
+  return { entries, exportedAt: Number.isNaN(at.getTime()) ? null : at, songs: entries.filter(([k]) => k.startsWith('woodshed.song.')).length, damaged };
 }
 
 /**

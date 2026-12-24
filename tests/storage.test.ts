@@ -69,9 +69,9 @@ describe('restoring a backup', () => {
   it('changes nothing when it does not fit, and saving carries on', async () => {
     await use(600);
     store.setItem('woodshed.song.a', '{"speed":70}');
-    store.setItem('woodshed.log', JSON.stringify({ days: 'x'.repeat(300) }));
+    store.setItem('woodshed.log', JSON.stringify({ days: {}, titles: { a: 'x'.repeat(300) } }));
     const before = new Map(store.map);
-    const { entries } = storage.readBackup(file({ 'woodshed.song.a': { speed: 1 }, 'woodshed.song.new': { speed: 2 }, 'woodshed.log': { days: 'y'.repeat(900) } }));
+    const { entries } = storage.readBackup(file({ 'woodshed.song.a': { speed: 1 }, 'woodshed.song.new': { speed: 2 }, 'woodshed.log': { days: {}, titles: { a: 'y'.repeat(900) } } }));
     expect(() => storage.restoreBackup(entries)).toThrow(/Nothing was changed/);
     expect(Object.fromEntries(store.map)).toEqual(Object.fromEntries(before));
     expect(storage.storageFrozen()).toBe(false);
