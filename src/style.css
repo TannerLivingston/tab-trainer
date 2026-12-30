@@ -275,6 +275,8 @@ kbd {
   position: absolute; inset: 0; overflow: auto; outline-offset: -3px;
   background: var(--bg);
 }
+/* Pages are engraved to fit the width, so the scrollbar's room is set aside from the start. */
+#app:not(.layout-horizontal) .viewport { scrollbar-gutter: stable; }
 /* The sheet lies straight on the page; the paper themes are a sheet of paper on it. */
 .paper {
   position: relative;
