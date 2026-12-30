@@ -7,7 +7,7 @@ import { $, api, app, type Beat, fmtTime, isPlaying, markUserSeek, type MasterBa
 import { showFretboardBeats } from './fretboardPanel';
 import { updateChordTones } from './fretboardAids';
 import { barNotes, echoGame, overview, practiceLog, scaleControls, targetGame, waitMode } from './parts';
-import { onLoopWrapped, setOriginalTempo } from './practice';
+import { onLoopWrapped } from './practice';
 import { updateGoalRing } from './progress';
 import { refreshSectionChips, sectionAt } from './sections';
 import { persistSong } from './song';
@@ -168,7 +168,6 @@ export function init() {
       onLoopWrapped();
     }
     state.lastTick = e.currentTick;
-    if (e.originalTempo) setOriginalTempo(e.originalTempo);
 
     $('timeCur').textContent = fmtTime(e.currentTime);
     $('timeEnd').textContent = fmtTime(e.endTime);
@@ -181,7 +180,8 @@ export function init() {
       $('posTempo').textContent = `${Math.round(lookup.tempo * api.playbackSpeed)}`;
       if (mb.index !== state.currentBar) {
         state.currentBar = mb.index;
-        $('posBar').textContent = `${mb.index + 1} / ${api.score!.masterBars.length}`;
+        $('posBar').textContent = String(mb.index + 1);
+        $('posOf').textContent = `of ${api.score!.masterBars.length}`;
         $('posSig').textContent = `${mb.timeSignatureNumerator}/${mb.timeSignatureDenominator}`;
         const si = sectionAt(mb.index);
         $('posSection').textContent = si >= 0 ? state.sections[si].name : '–';

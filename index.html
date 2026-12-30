@@ -4,30 +4,82 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Tab Trainer</title>
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23f2a33a'/%3E%3Cg transform='translate%2816 16%29 scale%281.25%29 translate%28-12 -12%29' fill='none' stroke='%2314161a' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15.42 8.57C14.72 9.09 12.01 6.99 9.88 9.12C8.85 10.15 8.91 11.07 8.3 11.67C7.69 12.28 5.57 11.13 4.11 12.59C2.34 14.35 3.07 17.51 4.78 19.21C6.48 20.92 9.64 21.65 11.4 19.88C12.86 18.42 11.71 16.3 12.32 15.69A2.84 2.84 0 0 0 13.1 13.19' /%3E%3Cpath d='M14.14 9.85L18.7 5.29' /%3E%3Cpath d='M18.34 4.92L20.04 3.22L20.77 3.95L19.07 5.65Z' /%3E%3C/g%3E%3C/svg%3E" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23f2f5f6'/%3E%3Cg transform='translate%2816 16%29 scale%281.25%29 translate%28-12 -12%29' fill='none' stroke='%2310181d' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15.42 8.57C14.72 9.09 12.01 6.99 9.88 9.12C8.85 10.15 8.91 11.07 8.3 11.67C7.69 12.28 5.57 11.13 4.11 12.59C2.34 14.35 3.07 17.51 4.78 19.21C6.48 20.92 9.64 21.65 11.4 19.88C12.86 18.42 11.71 16.3 12.32 15.69A2.84 2.84 0 0 0 13.1 13.19' /%3E%3Cpath d='M14.14 9.85L18.7 5.29' /%3E%3Cpath d='M18.34 4.92L20.04 3.22L20.77 3.95L19.07 5.65Z' /%3E%3C/g%3E%3C/svg%3E" />
     <link rel="manifest" href="%BASE_URL%manifest.webmanifest" />
     <link rel="apple-touch-icon" href="%BASE_URL%icons/apple-touch-icon.png" />
-    <meta name="theme-color" content="#181b20" />
+    <meta name="theme-color" content="#10181d" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700;800;900&family=Red+Hat+Text:wght@400;500;600;700&display=swap" rel="stylesheet" />
   </head>
   <body>
     <div id="app" class="no-score">
-      <header class="topbar">
-        <button class="icon-btn" id="sidebarToggle" title="Show / hide sidebar (B)">
-          <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" /></svg>
-        </button>
-        <div class="brand">
-          <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M15.42 8.57C14.72 9.09 12.01 6.99 9.88 9.12C8.85 10.15 8.91 11.07 8.3 11.67C7.69 12.28 5.57 11.13 4.11 12.59C2.34 14.35 3.07 17.51 4.78 19.21C6.48 20.92 9.64 21.65 11.4 19.88C12.86 18.42 11.71 16.3 12.32 15.69A2.84 2.84 0 0 0 13.1 13.19" /><path d="M14.14 9.85L18.7 5.29" /><path d="M18.34 4.92L20.04 3.22L20.77 3.95L19.07 5.65Z" /></svg></span>
-          <span class="brand-name">Tab Trainer</span>
-        </div>
+      <nav class="rail" aria-label="Panels and songs">
         <button class="goal-ring" id="goalRing" title="Today's practice">
           <svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" class="gr-track" /><circle cx="18" cy="18" r="15" class="gr-fill" id="goalFill" /></svg>
           <span id="goalText">0</span>
+          <small id="goalOf">of 20 min</small>
         </button>
+        <div class="rail-group rail-panels">
+          <button class="rail-btn" id="railTracks" title="Tracks: what you see and hear (B)" data-panel="tracks" aria-expanded="false" aria-controls="sidebar">
+            <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" /><path d="M8 5v4M15 10v4M10 15v4" /></svg>
+            <span>Tracks</span>
+          </button>
+          <button class="rail-btn" id="railPractice" title="Practice: pitch, fingering, saved loops, your recording, notes" data-panel="practice" aria-expanded="false" aria-controls="sidebar">
+            <svg viewBox="0 0 24 24"><path d="M20.5 12A8.5 8.5 0 1 1 12 3.5" /><path d="M16 12a4 4 0 1 1-4-4" /><path d="M12 12l8-8M17 4v3h3" /></svg>
+            <span>Practice</span>
+          </button>
+          <button class="rail-btn" id="railSong" title="Song details" data-panel="song" aria-expanded="false" aria-controls="sidebar">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.5" /></svg>
+            <span>Song</span>
+          </button>
+          <button class="rail-btn" id="railProgress" title="Practice progress (P)">
+            <svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3" /></svg>
+            <span>Progress</span>
+          </button>
+        </div>
+        <div class="rail-group rail-songs">
+          <button class="rail-btn" id="railExercises" title="Exercises: backing tracks, scales, licks, a daily routine">
+            <svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></svg>
+            <span>Exercises</span>
+          </button>
+          <div class="dropdown library">
+            <button class="rail-btn" id="libraryBtn" title="Songs">
+              <svg viewBox="0 0 24 24"><path d="M4 5h6l2 2h8v12H4z" /></svg>
+              <span>Songs</span>
+            </button>
+            <div class="menu" id="libraryMenu"></div>
+          </div>
+          <button class="rail-btn" id="openBtn" title="Open file">
+            <svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M5 20h14" /></svg>
+            <span>Open file</span>
+          </button>
+          <div class="dropdown">
+            <button class="rail-btn" id="moreBtn" title="More">
+              <svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="2" class="fill" /><circle cx="12" cy="12" r="2" class="fill" /><circle cx="19" cy="12" r="2" class="fill" /></svg>
+              <span>More</span>
+            </button>
+            <div class="menu more-menu" id="moreMenu">
+              <button class="menu-item" id="installBtn" hidden><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="3" /><path d="M12 8v7M9 12l3 3 3-3" /></svg>Install app (works offline)</button>
+              <button class="menu-item" id="printBtn"><svg viewBox="0 0 24 24"><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z" /></svg>Print / save as PDF</button>
+              <button class="menu-item" id="midiBtn"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg>Export MIDI</button>
+              <button class="menu-item" id="tunerMenuBtn"><svg viewBox="0 0 24 24"><path d="M4 16a8 8 0 1 1 16 0" /><path d="M12 16l4-6" /></svg>Tuner <kbd>U</kbd></button>
+              <button class="menu-item" id="soundCheckBtn"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z" /><path d="M16 9.5a3.5 3.5 0 0 1 0 5M18.5 7a7 7 0 0 1 0 10" /></svg>Sound check</button>
+              <button class="menu-item" id="progressMenuBtn"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>Practice progress <kbd>P</kbd></button>
+              <button class="menu-item" id="backupBtn"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 19h16" /></svg>Back up practice data</button>
+              <button class="menu-item" id="restoreBtn"><svg viewBox="0 0 24 24"><path d="M12 21V9M7 14l5-5 5 5M4 5h16" /></svg>Restore from backup…</button>
+              <input type="file" id="restoreInput" accept=".json,application/json" hidden />
+              <button class="menu-item" id="helpBtn"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2" /><path d="M6 10h0M10 10h0M14 10h0M18 10h0M7 14h10" /></svg>Keyboard shortcuts <kbd>?</kbd></button>
+              <button class="menu-item" id="aboutBtn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.5" /></svg>About &amp; credits</button>
+            </div>
+          </div>
+          <input type="file" id="fileInput" accept=".gp,.gpx,.gp3,.gp4,.gp5,.gp7,.gp8,.xml,.musicxml,.mxl" hidden />
+        </div>
+      </nav>
+
+      <header class="topbar">
         <div class="song-head">
           <h1 class="song-title" id="songTitle">No song loaded</h1>
           <div class="song-artist" id="songArtist">Open a Guitar Pro file to start practicing</div>
@@ -39,12 +91,8 @@
             <button data-value="score">Score</button>
           </div>
           <div class="segmented" id="layoutMode" title="Layout">
-            <button data-value="page" class="active" title="Page layout">
-              <svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M8 8h8M8 12h8M8 16h5" /></svg>
-            </button>
-            <button data-value="horizontal" title="Single-line layout with smooth scrolling">
-              <svg viewBox="0 0 24 24"><rect x="2" y="8" width="20" height="8" rx="2" /><path d="M7 8v8M12 8v8M17 8v8" /></svg>
-            </button>
+            <button data-value="page" class="active" title="Page layout">Page</button>
+            <button data-value="horizontal" title="Single-line layout with smooth scrolling">One line</button>
           </div>
           <div class="zoom">
             <button class="icon-btn" id="zoomOut" title="Zoom out (-)"><svg viewBox="0 0 24 24"><path d="M6 12h12" /></svg></button>
@@ -68,7 +116,7 @@
                 </div>
                 <div class="menu-row">
                   <div class="segmented small wide" id="layoutModeM">
-                    <button data-value="page">Page</button><button data-value="horizontal">Single line</button>
+                    <button data-value="page">Page</button><button data-value="horizontal">One line</button>
                   </div>
                   <div class="zoom">
                     <button class="icon-btn" id="zoomOutM" title="Zoom out"><svg viewBox="0 0 24 24"><path d="M6 12h12" /></svg></button>
@@ -87,6 +135,7 @@
               </div>
               <div class="menu-label">Sheet</div>
               <div class="swatches" id="themeSwatches">
+                <button data-value="match" class="sw-match" title="Follows the light or dark interface"><i></i>Match</button>
                 <button data-value="paper" class="sw-paper"><i></i>Paper</button>
                 <button data-value="sepia" class="sw-sepia"><i></i>Sepia</button>
                 <button data-value="night" class="sw-night"><i></i>Night</button>
@@ -145,48 +194,46 @@
               </div>
             </div>
           </div>
-          <div class="dropdown library">
-            <button class="btn" id="libraryBtn" aria-label="Songs">
-              <svg viewBox="0 0 24 24"><path d="M4 5h6l2 2h8v12H4z" /></svg>
-              <span>Songs</span>
-            </button>
-            <div class="menu" id="libraryMenu"></div>
-          </div>
-          <button class="btn primary" id="openBtn" aria-label="Open file">
-            <svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M5 20h14" /></svg>
-            <span>Open file</span>
-          </button>
-          <div class="dropdown">
-            <button class="icon-btn" id="moreBtn" title="More">
-              <svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3" class="fill" /><circle cx="12" cy="12" r="1.3" class="fill" /><circle cx="19" cy="12" r="1.3" class="fill" /></svg>
-            </button>
-            <div class="menu more-menu" id="moreMenu">
-              <button class="menu-item" id="installBtn" hidden><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="3" /><path d="M12 8v7M9 12l3 3 3-3" /></svg>Install app (works offline)</button>
-              <button class="menu-item" id="printBtn"><svg viewBox="0 0 24 24"><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z" /></svg>Print / save as PDF</button>
-              <button class="menu-item" id="midiBtn"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg>Export MIDI</button>
-              <button class="menu-item" id="tunerMenuBtn"><svg viewBox="0 0 24 24"><path d="M4 16a8 8 0 1 1 16 0" /><path d="M12 16l4-6" /></svg>Tuner <kbd>U</kbd></button>
-              <button class="menu-item" id="soundCheckBtn"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z" /><path d="M16 9.5a3.5 3.5 0 0 1 0 5M18.5 7a7 7 0 0 1 0 10" /></svg>Sound check</button>
-              <button class="menu-item" id="progressMenuBtn"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>Practice progress <kbd>P</kbd></button>
-              <button class="menu-item" id="backupBtn"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 19h16" /></svg>Back up practice data</button>
-              <button class="menu-item" id="restoreBtn"><svg viewBox="0 0 24 24"><path d="M12 21V9M7 14l5-5 5 5M4 5h16" /></svg>Restore from backup…</button>
-              <input type="file" id="restoreInput" accept=".json,application/json" hidden />
-              <button class="menu-item" id="helpBtn"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2" /><path d="M6 10h0M10 10h0M14 10h0M18 10h0M7 14h10" /></svg>Keyboard shortcuts <kbd>?</kbd></button>
-              <button class="menu-item" id="aboutBtn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.5" /></svg>About &amp; credits</button>
-            </div>
-          </div>
-          <input type="file" id="fileInput" accept=".gp,.gpx,.gp3,.gp4,.gp5,.gp7,.gp8,.xml,.musicxml,.mxl" hidden />
         </div>
       </header>
 
+      <section class="maprow" id="maprow" aria-label="Song map">
+        <span class="time" id="timeCur">0:00</span>
+        <div class="map">
+          <div class="sections" id="sections"></div>
+          <div class="overview" id="overview"></div>
+          <div class="scrub-track" id="scrub" role="slider" aria-label="Song position" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="0:00" tabindex="0">
+            <div class="scrub-range" id="scrubRange"></div>
+            <div class="scrub-fill" id="scrubFill"></div>
+            <div class="scrub-thumb" id="scrubThumb"></div>
+          </div>
+        </div>
+        <span class="time" id="timeEnd">0:00</span>
+        <button class="add-section" id="addSection" title="Mark a section starting at the current bar (X)">+<span> Section</span></button>
+        <div class="section-pop" id="sectionPop" hidden>
+          <span class="sp-title"></span>
+          <input type="text" maxlength="40" aria-label="Section name" />
+          <button class="btn primary sp-save">Save</button>
+          <button class="link-btn danger sp-remove">Remove</button>
+          <button class="link-btn sp-cancel">Cancel</button>
+        </div>
+      </section>
+
       <aside class="sidebar" id="sidebar" aria-label="Tracks and practice tools">
-        <section class="panel">
+        <div class="drawer-bar">
+          <div class="segmented wide" id="drawerTabs">
+            <button data-value="tracks">Tracks</button><button data-value="practice">Practice</button><button data-value="song">Song</button>
+          </div>
+          <button class="icon-btn" id="drawerClose" title="Close the panel (B)"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
+        </div>
+        <section class="panel" data-panel="tracks">
           <div class="panel-head">
             <h2 class="ph">Tracks</h2>
             <span class="hint">click to view · ⌘/ctrl-click to stack</span>
           </div>
           <ul class="track-list" id="trackList"></ul>
         </section>
-        <section class="panel">
+        <section class="panel" data-panel="practice">
           <div class="panel-head"><h2 class="ph">Practice</h2><button class="link-btn" id="progressBtn" title="Practice time and passage speeds (P)">Progress ›</button></div>
           <div class="practice-row">
             <span class="pr-label">Pitch</span>
@@ -211,7 +258,7 @@
           <div class="tuning-tip" id="tuningTip" hidden></div>
           <div class="practice-row loops-head">
             <span class="pr-label">Saved loops</span>
-            <button class="link-btn" id="saveLoopBtn" disabled title="Select bars first (drag on the sheet or the overview)">+ Save loop</button>
+            <button class="link-btn" id="saveLoopBtn" disabled title="Select bars first (drag on the sheet or the bar map)">+ Save loop</button>
           </div>
           <ul class="saved-loops" id="savedLoops"><li class="empty-note">Drag across bars (or press 1, 2, 4 or 8) to loop them, then save the loop here.</li></ul>
           <div class="practice-row loops-head rec-head">
@@ -226,7 +273,7 @@
           </div>
           <ul class="bar-notes" id="barNotes"><li class="empty-note">Press N to pin a note to the current bar.</li></ul>
         </section>
-        <section class="panel">
+        <section class="panel" data-panel="song">
           <div class="panel-head"><h2 class="ph">Song</h2></div>
           <dl class="song-info" id="songInfo"></dl>
         </section>
@@ -309,7 +356,6 @@
           <!-- On phones the scale, limits and Find the note fold behind this button (see .fb-tools in style.css). -->
           <button class="chip-toggle fb-tools-btn" id="fbToolsBtn" aria-expanded="false" aria-controls="fbTools" title="Scale, limits and Find the note">Scale &amp; more<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></button>
           <span class="fb-tools" id="fbTools">
-            <button class="chip-toggle" id="drillBtn" aria-pressed="false" title="Find the note: the app asks for a note (every G, every ♭3 in a box, the 5th of A) and listens for you to play it">Find the note</button>
             <span class="fb-scale-ctl">
               <select class="select mini" id="scaleRoot" aria-label="Scale root" title="Show a scale on the neck; Auto follows the key of the passage you're in"></select>
               <select class="select mini" id="scaleType" aria-label="Scale" hidden></select>
@@ -320,6 +366,7 @@
               <select class="select mini" id="neckLimit" aria-label="Limits" title="Limits that help: grey out part of the neck to play with less (a visual aid; nothing is enforced)"></select>
               <input class="select mini fb-notes" id="limitNotes" type="text" maxlength="20" aria-label="Your three notes" title="The three notes to play with, like A C E (or click notes on the neck)" placeholder="A C E" hidden />
             </span>
+            <button class="chip-toggle" id="drillBtn" aria-pressed="false" title="Find the note: the app asks for a note (every G, every ♭3 in a box, the 5th of A) and listens for you to play it">Find the note</button>
           </span>
           <button class="chip-toggle" id="chordTonesBtn" aria-pressed="false" hidden title="Chord tones: light up the notes of the chord that's playing (R, 3, 5, 7) over the scale, with the next chord's notes in dashed rings">Chord tones</button>
           <span class="fb-ct-now" id="chordNow" hidden></span>
@@ -354,28 +401,10 @@
       </div>
 
       <footer class="transport">
-        <div class="overview" id="overview"></div>
-        <div class="sections" id="sections"></div>
-        <div class="section-pop" id="sectionPop" hidden>
-          <span class="sp-title"></span>
-          <input type="text" maxlength="40" aria-label="Section name" />
-          <button class="btn primary sp-save">Save</button>
-          <button class="link-btn danger sp-remove">Remove</button>
-          <button class="link-btn sp-cancel">Cancel</button>
-        </div>
-        <div class="scrub">
-          <span class="time" id="timeCur">0:00</span>
-          <div class="scrub-track" id="scrub" role="slider" aria-label="Song position" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="0:00" tabindex="0">
-            <div class="scrub-range" id="scrubRange"></div>
-            <div class="scrub-fill" id="scrubFill"></div>
-            <div class="scrub-thumb" id="scrubThumb"></div>
-          </div>
-          <span class="time" id="timeEnd">0:00</span>
-        </div>
         <div class="controls">
           <div class="ctl-group">
             <button class="icon-btn" id="stopBtn" title="Back to start (Enter)">
-              <svg viewBox="0 0 24 24"><path d="M6 5v14M19 5l-10 7 10 7z" class="fill" /></svg>
+              <svg viewBox="0 0 24 24"><path d="M6 5v14" /><path d="M19 5l-10 7 10 7z" class="fill" /></svg>
             </button>
             <button class="icon-btn" id="prevBar" title="Previous bar (←)">
               <svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6" /></svg>
@@ -390,10 +419,9 @@
           </div>
 
           <div class="position">
-            <div><span class="label">Bar</span><span class="val" id="posBar">–</span></div>
-            <div><span class="label">Time</span><span class="val" id="posSig">–</span></div>
-            <div><span class="label">Tempo</span><span class="val" id="posTempo">–</span></div>
-            <div class="pos-section"><span class="label">Section</span><span class="val" id="posSection">–</span></div>
+            <div class="pos-bar">Bar <span id="posBar">–</span></div>
+            <div class="pos-of" id="posOf"></div>
+            <div class="pos-line"><span id="posSig">–</span><span>♩ <span id="posTempo">–</span></span><span class="pos-section">section <span id="posSection">–</span></span></div>
           </div>
 
           <div class="ctl-group toggles">
@@ -434,11 +462,11 @@
               <svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="1.5" /><path d="M9.5 3v18M14.5 3v18M5 8h14M5 13h14" /><circle cx="9.5" cy="10.5" r="1.4" class="fill" /><circle cx="14.5" cy="15.5" r="1.4" class="fill" /></svg>
               <span>Chords</span>
             </button>
-            <button class="toggle" id="fretBtn" title="Show fretboard (F)">
+            <button class="toggle" id="fretBtn" title="Fretboard (F)">
               <svg viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="10" rx="1" /><path d="M7 7v10M12 7v10M17 7v10M2 10h20M2 14h20" /></svg>
               <span>Fretboard</span>
             </button>
-            <button class="toggle" id="overviewBtn" title="Arrangement overview (O)">
+            <button class="toggle" id="overviewBtn" title="Bar map (O)">
               <svg viewBox="0 0 24 24"><rect x="3" y="5" width="7" height="4" rx="1" /><rect x="12" y="5" width="9" height="4" rx="1" /><rect x="3" y="11" width="12" height="4" rx="1" /><rect x="8" y="17" width="10" height="3" rx="1" /></svg>
               <span>Overview</span>
             </button>
@@ -446,22 +474,31 @@
               <svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></svg>
               <span id="sourceLabel">Audio track</span>
             </button>
+            <button class="toggle phone-only" id="drawerBtn" title="Tracks, practice tools and song details" aria-expanded="false" aria-controls="sidebar">
+              <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" /><path d="M8 5v4M15 10v4M10 15v4" /></svg>
+              <span>Tracks</span>
+            </button>
           </div>
 
-          <div class="speed">
-            <div class="speed-wrap">
-              <button class="speed-label" id="speedPresetsBtn" title="Speed presets">Speed</button>
-              <div class="popover presets" id="speedPresets">
-                <button data-speed="50">50%</button><button data-speed="60">60%</button><button data-speed="75">75%</button>
-                <button data-speed="90">90%</button><button data-speed="100">100%</button><button data-speed="125">125%</button>
+          <div class="levels">
+            <div class="speed">
+              <div class="speed-wrap">
+                <button class="speed-label" id="speedPresetsBtn" title="Speed presets">Speed</button>
+                <div class="popover presets" id="speedPresets">
+                  <button data-speed="50">50%</button><button data-speed="60">60%</button><button data-speed="75">75%</button>
+                  <button data-speed="90">90%</button><button data-speed="100">100%</button><button data-speed="125">125%</button>
+                </div>
               </div>
+              <button class="icon-btn speed-step" id="speedDown" title="Slower ([)">−</button>
+              <input type="range" id="speed" min="25" max="200" step="5" value="100" title="Playback speed (double-click for 100%)" />
+              <span class="val" id="speedLabel">100%</span>
+              <button class="icon-btn speed-step" id="speedUp" title="Faster (])">+</button>
             </div>
-            <input type="range" id="speed" min="25" max="200" step="5" value="100" title="Playback speed (double-click for 100%)" />
-            <span class="val" id="speedLabel">100%</span>
-          </div>
-          <div class="volume">
-            <svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" class="fill" /><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11" /></svg>
-            <input type="range" id="masterVol" min="0" max="100" value="80" title="Master volume" />
+            <div class="volume">
+              <span class="vol-label">Volume</span>
+              <input type="range" id="masterVol" min="0" max="100" value="80" title="Master volume" />
+              <span class="val" id="volLabel">80</span>
+            </div>
           </div>
         </div>
       </footer>
@@ -629,7 +666,7 @@
           <li><a href="https://github.com/steinbergmedia/bravura" target="_blank" rel="noopener">Bravura</a> music font by Steinberg Media Technologies. SIL Open Font License 1.1.</li>
           <li><a href="https://schristiancollins.com/generaluser.php" target="_blank" rel="noopener">GeneralUser GS</a> sound bank (Studio tone) by S. Christian Collins. GeneralUser GS License v2.0.</li>
           <li>Sonivox sound bank (Basic tone), © 2004–2006 Sonic Network, Inc. Apache License 2.0.</li>
-          <li><a href="https://rsms.me/inter/" target="_blank" rel="noopener">Inter</a> and <a href="https://www.jetbrains.com/lp/mono/" target="_blank" rel="noopener">JetBrains Mono</a> typefaces. SIL Open Font License 1.1.</li>
+          <li><a href="https://github.com/RedHatOfficial/RedHatFont" target="_blank" rel="noopener">Red Hat Display and Red Hat Text</a> typefaces. SIL Open Font License 1.1.</li>
         </ul>
         <h4>Demo songs</h4>
         <p>Greensleeves (traditional, 16th century) and Ode to Joy (Beethoven, 1824) are public-domain melodies. Their arrangements here, and the Drop D Groove exercise, were written for Tab Trainer and are dedicated to the public domain (CC0).</p>
@@ -659,7 +696,7 @@
           <div>
             <h4>Looping</h4>
             <dl>
-              <dt>Drag</dt><dd>Select bars to loop (sheet or overview)</dd>
+              <dt>Drag</dt><dd>Select bars to loop (sheet or bar map)</dd>
               <dt><kbd>L</kbd></dt><dd>Loop on / off</dd>
               <dt><kbd>1</kbd> <kbd>2</kbd> <kbd>4</kbd> <kbd>8</kbd></dt><dd>Loop that many bars from here</dd>
               <dt><kbd>⇧</kbd><kbd>←</kbd> <kbd>⇧</kbd><kbd>→</kbd></dt><dd>Shrink / grow the loop</dd>
@@ -674,8 +711,8 @@
             <dl>
               <dt><kbd>F</kbd></dt><dd>Fretboard</dd>
               <dt><kbd>K</kbd></dt><dd>Chord sheet</dd>
-              <dt><kbd>O</kbd></dt><dd>Arrangement overview</dd>
-              <dt><kbd>B</kbd></dt><dd>Sidebar</dd>
+              <dt><kbd>O</kbd></dt><dd>Bar map</dd>
+              <dt><kbd>B</kbd></dt><dd>Side panel</dd>
               <dt><kbd>P</kbd></dt><dd>Practice progress</dd>
               <dt><kbd>-</kbd> <kbd>=</kbd></dt><dd>Zoom</dd>
             </dl>

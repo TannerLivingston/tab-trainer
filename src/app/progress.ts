@@ -32,7 +32,7 @@ export function setProgress(open: boolean) {
   };
 }
 
-// Daily goal ring in the top bar: fills as today's practice time grows.
+// Daily goal ring in the rail: fills as today's practice time grows.
 export function updateGoalRing() {
   // The daily routine's clock counts before it's logged.
   const mins = (practiceLog.todayMs() + routinePendingMs()) / 60000;
@@ -40,6 +40,7 @@ export function updateGoalRing() {
   const c = 2 * Math.PI * 15;
   $('goalFill').setAttribute('stroke-dasharray', `${(frac * c).toFixed(1)} ${c.toFixed(1)}`);
   $('goalText').textContent = frac >= 1 ? '✓' : String(Math.floor(mins));
+  $('goalOf').textContent = `of ${prefs.dailyGoal} min`;
   $('goalRing').classList.toggle('done', frac >= 1);
   $('goalRing').title = `Today: ${Math.floor(mins)} of ${prefs.dailyGoal} min practised`;
   $('goalRing').setAttribute('aria-label', $('goalRing').title);
@@ -53,6 +54,8 @@ export function init() {
   updateGoalRing();
 
   setInterval(updateGoalRing, 15000);
+
+  $('railProgress').onclick = () => setProgress(true);
 
   $('progressBtn').onclick = () => setProgress(true);
 

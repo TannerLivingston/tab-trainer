@@ -8,7 +8,7 @@ import { keyName } from '../scales';
 import { pluck } from '../pluck';
 import { noteName } from '../tuning';
 import { audition, chordCard, restoreFocus } from './chordCards';
-import { $, api, app, escapeHtml, markUserSeek, persistPrefs, prefs, state, trackColor } from './ctx';
+import { $, api, app, escapeHtml, markUserSeek, persistPrefs, prefs, state } from './ctx';
 import { openExercise } from './exercise';
 import { fretboard, scaleControls } from './parts';
 import { setPanel, toggleFretboard } from './view';
@@ -28,7 +28,7 @@ export function setupChords() {
   strip.replaceChildren();
   currentChord = '';
   chordList = track ? collectChords(track) : null;
-  $('chordsTrack').innerHTML = track ? `<i style="background:${trackColor(track.index)}"></i>${escapeHtml(track.name)}` : '';
+  $('chordsTrack').innerHTML = track ? escapeHtml(track.name) : '';
   if (!track || !chordList?.length) {
     strip.innerHTML = '<div class="empty-note">No chords in this track (needs chord diagrams in the file, or beats with three or more notes).</div>';
     $('chordsKey').textContent = '';

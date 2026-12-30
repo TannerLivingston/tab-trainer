@@ -7,6 +7,7 @@ import { setupFretboard } from './fretboardPanel';
 import { waitMode } from './parts';
 import { updatePitchUi } from './practice';
 import { refreshTargets } from './mic';
+import { colorStrings } from './sheetColors';
 import { buildSongInfo, persistSong } from './song';
 import { buildTrackList } from './tracks';
 
@@ -17,7 +18,14 @@ const barsText = (b: { start: number; end: number }) => (b.start === b.end ? `ba
 const fingeringKey = (f: Fingering | undefined) => (!f ? '' : f.mode === 'compact' ? 'compact' : `pos:${f.fret}`);
 
 /** Rewrite a track's frets from its saved tuning and fingering (or put it back as written). */
+/** Rewrite a track's frets for its chosen tuning and fingering, and colour its strings again. */
 export function rewriteTrack(track: Track) {
+  const result = rewrite(track);
+  colorStrings(track);
+  return result;
+}
+
+function rewrite(track: Track) {
   const tuning = state.retab[track.index];
   const f = state.fingering[track.index];
   const strings = originalTuning(track).length;

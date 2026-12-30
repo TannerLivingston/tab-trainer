@@ -13,11 +13,12 @@ import { clearLoop, renderSavedLoops, setLoopBars, setLooping } from './loops';
 import { refreshTargets, setWait, waitWanted } from './mic';
 import { setSoloModal, stopSolo } from './solo';
 import { barNotes, overview, practiceLog, scaleControls } from './parts';
-import { setOriginalTempo, setSpeed, updatePitchUi } from './practice';
+import { setSpeed, updatePitchUi } from './practice';
 import { setProgress } from './progress';
 import { closeSync, renderRecording, setSource, updateSourceButton } from './recording';
 import { rewriteTrack } from './retabUi';
 import { buildSections } from './sections';
+import { colorScore } from './sheetColors';
 import { applyMixer, buildTrackList, setVisibleTracks } from './tracks';
 import { seekToBar } from './transport';
 
@@ -206,7 +207,7 @@ export function init() {
     unpackTitle(score);
     app.classList.remove('no-score');
     $('songTitle').textContent = score.title || state.fileName.replace(/\.[^.]+$/, '');
-    $('songArtist').textContent = [score.artist, score.album].filter(Boolean).join(' — ') || ' ';
+    $('songArtist').textContent = [score.artist, score.album].filter(Boolean).join(' — ') || score.subTitle || ' ';
     document.title = `${score.title || state.fileName} · Tab Trainer`;
 
     freshScore = true;
@@ -217,7 +218,6 @@ export function init() {
     state.lastTick = 0;
     state.endTime = 0;
     state.endTick = 1;
-    setOriginalTempo(0);
     state.trackVolumes.clear();
     state.visibleTracks = api.tracks.map((t) => t.index);
     state.focusTrack = state.visibleTracks[0] ?? 0;
@@ -253,6 +253,8 @@ export function init() {
       const t = score.tracks[Number(i)];
       if (t) rewriteTrack(t);
     }
+
+    colorScore(score);
 
     if (waitWanted()) setWait(false);
     stopSolo(false);

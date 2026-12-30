@@ -1,5 +1,7 @@
 // Live fretboard: draws the strings/frets for a tuning, lights up the notes sounding now and
-// previews the next ones.
+// previews the next ones. Everything on a string wears that string's colour (see strings.ts); the
+// colours are in style.css, through each group's --c.
+import { stringColor } from './strings';
 
 export type FretNoteKind = 'normal' | 'harmonic' | 'dead' | 'ghost';
 
@@ -67,6 +69,9 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 const INLAYS = [3, 5, 7, 9, 15, 17, 19, 21];
 const DOUBLE_INLAYS = [12, 24];
 
+/** How wide (px) the neck is on phones, which show part of it and scroll. */
+const MIN_WIDTH = 800;
+
 function el<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string | number>): SVGElementTagNameMap[K] {
   const node = document.createElementNS(SVG_NS, tag);
   for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
@@ -91,11 +96,14 @@ export class Fretboard {
   private markLayer: SVGGElement;
   private readonly frets = 24;
   private readonly width = 1200;
-  private readonly nutX = 66;
-  private readonly top = 14;
-  private readonly rowGap = 17;
+  /** Drawing units per pixel on screen, so dots and labels keep their size whatever the width. */
+  private u = 1;
+  private nutX = 52;
+  private top = 20;
+  private rowGap = 34;
   private opts: FretboardOptions = { labels: 'notes', lefty: false };
   private lastKey = '';
+  private shown: [FretNote[], FretNote[]] = [[], []];
 
   /**
    * Called when a string name (fret 0) or a spot on the board is clicked, with the string index
@@ -105,7 +113,7 @@ export class Fretboard {
   onNoteClick: ((string: number, fret: number) => string | void) | null = null;
   private hitLayer: SVGGElement;
 
-  constructor(host: HTMLElement) {
+  constructor(private host: HTMLElement) {
     this.svg = el('svg', { class: 'fb-svg' });
     this.notesLayer = el('g', {});
     this.scaleLayer = el('g', {});
@@ -115,6 +123,56 @@ export class Fretboard {
     this.hitLayer = el('g', {});
     host.appendChild(this.svg);
     this.setup(['E', 'B', 'G', 'D', 'A', 'E'], 0);
+    new ResizeObserver(() => this.resize()).observe(host);
+    window.addEventListener('resize', () => this.resize());
+  }
+
+  /** Width on screen (px) and the space between strings, for the room there is. */
+  private size() {
+    const room = this.host.clientWidth || this.width;
+    // A taller window gives the strings more space; small ones keep it for the sheet.
+    const chords = document.querySelector<HTMLElement>('.chords-panel')?.offsetHeight ?? 0;
+    const phone = room < 700;
+    const px = phone ? MIN_WIDTH : room;
+    const dock = phone ? 106 : (document.querySelector<HTMLElement>('.transport')?.offsetHeight ?? 106);
+    const free = Math.max(0, window.innerHeight - 324 - dock - chords);
+    const neck = phone ? Math.min(125, free * 0.32) : Math.min(185, free * 0.42);
+    const row = Math.max(16, Math.min(36, neck / Math.max(3, this.labels.length - 1)));
+    return { px, row: Math.round(row) };
+  }
+
+  /** Redraw if the space it has changed. */
+  resize() {
+    const { px, row } = this.size();
+    const u = this.width / px;
+    if (Math.abs(u - this.u) < 0.002 && Math.abs(row * u - this.rowGap) < 0.01) return;
+    this.setup(this.labels, this.capo, this.tuning);
+    this.show(...this.shown);
+  }
+
+  /** Scroll sideways so these frets can be seen, where the neck is wider than the screen. */
+  private reveal(frets: number[]) {
+    const { host } = this;
+    if (!frets.length || host.scrollWidth <= host.clientWidth + 2) return;
+    const xs = frets.map((f) => this.noteX(f) / this.u);
+    const pad = 28;
+    const lo = Math.min(...xs) - pad;
+    const hi = Math.max(...xs) + pad;
+    if (lo >= host.scrollLeft && hi <= host.scrollLeft + host.clientWidth) return;
+    // Low frets show from the nut; otherwise what's being played goes in the middle.
+    const left = !this.opts.lefty && hi <= host.clientWidth ? 0 : (lo + hi) / 2 - host.clientWidth / 2;
+    host.scrollTo({ left, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }
+
+  /** A group whose shapes take the string's colour. */
+  private onString(string: number, cls: string) {
+    return el('g', { class: cls, style: `--c: var(--s${stringColor(string, this.tuning)})` });
+  }
+
+  /** Radius for a dot at a fret: `px` on screen, less where the frets or strings are closer together. */
+  private r(fret: number, px: number) {
+    const gap = fret === 0 ? Infinity : Math.abs(this.fretX(fret) - this.fretX(fret - 1));
+    return Math.min(px * this.u, this.rowGap * 0.47, gap * 0.48);
   }
 
   setOptions(opts: Partial<FretboardOptions>) {
@@ -129,6 +187,7 @@ export class Fretboard {
     this.drawLimit();
     this.drawChord();
     this.lastKey = '';
+    if (scale?.window) this.reveal(scale.window);
   }
 
   private chordKey = '';
@@ -165,9 +224,9 @@ export class Fretboard {
       if (m.string < 0 || m.string >= this.labels.length || m.fret > this.frets) continue;
       const x = this.noteX(m.fret);
       const y = this.rowY(m.string);
-      const g = el('g', { class: `fb-${m.kind}` });
-      g.append(el('circle', { cx: x, cy: y, r: 8 }));
-      g.append(this.label(x, y, m.label));
+      const g = this.onString(m.string, `fb-${m.kind}`);
+      g.append(el('circle', { cx: x, cy: y, r: this.r(m.fret, 12) }));
+      g.append(this.label(x, y, m.label, 12));
       this.markLayer.append(g);
     }
   }
@@ -194,12 +253,12 @@ export class Fretboard {
 
   private fretX(fret: number): number {
     // Equal-temperament spacing, normalised so `frets` fills the board.
-    const scale = (this.width - this.nutX - 12) / (1 - Math.pow(2, -this.frets / 12));
+    const scale = (this.width - this.nutX - 2) / (1 - Math.pow(2, -this.frets / 12));
     return this.mirror(this.nutX + scale * (1 - Math.pow(2, -fret / 12)));
   }
 
   private noteX(fret: number): number {
-    if (fret === 0) return this.mirror(this.nutX - 16);
+    if (fret === 0) return this.mirror(this.nutX - 17 * this.u);
     return (this.fretX(fret - 1) + this.fretX(fret)) / 2;
   }
 
@@ -217,57 +276,54 @@ export class Fretboard {
     this.capo = capo;
     this.lastKey = '';
     const n = labels.length;
-    const height = this.top * 2 + this.rowGap * (n - 1) + 14;
-    this.svg.setAttribute('viewBox', `0 0 ${this.width} ${height}`);
+    const { px, row } = this.size();
+    const u = (this.u = this.width / px);
+    this.rowGap = row * u;
+    this.nutX = 54 * u;
+    const edge = this.rowGap * 0.5;
+    this.top = edge + 1;
+    const boardTop = this.top - edge;
+    const boardBottom = this.rowY(n - 1) + edge;
+    this.svg.setAttribute('viewBox', `0 0 ${this.width} ${boardBottom + 22 * u}`);
+    this.svg.style.width = `${px}px`;
     this.svg.replaceChildren();
 
-    const boardTop = this.top - 7;
-    const boardBottom = this.rowY(n - 1) + 7;
     const midY = (boardTop + boardBottom) / 2;
     const x0 = Math.min(this.fretX(0), this.fretX(this.frets));
     const x1 = Math.max(this.fretX(0), this.fretX(this.frets));
 
-    const defs = el('defs', {});
-    const grad = el('linearGradient', { id: 'fb-wood', x1: 0, y1: 0, x2: 0, y2: 1 });
-    grad.append(el('stop', { offset: 0, 'stop-color': '#2d2219' }), el('stop', { offset: 1, 'stop-color': '#1c1510' }));
-    const glow = el('radialGradient', { id: 'fb-glow' });
-    glow.append(el('stop', { offset: 0, 'stop-color': '#f2a33a', 'stop-opacity': 0.55 }), el('stop', { offset: 1, 'stop-color': '#f2a33a', 'stop-opacity': 0 }));
-    defs.append(grad, glow);
-    this.svg.append(defs);
+    this.svg.append(el('rect', { x: x0, y: boardTop, width: x1 - x0, height: boardBottom - boardTop, class: 'fb-wood' }));
 
-    this.svg.append(el('rect', { x: x0, y: boardTop, width: x1 - x0, height: boardBottom - boardTop, rx: 3, fill: 'url(#fb-wood)' }));
-
-    for (const f of INLAYS) this.svg.append(el('circle', { cx: this.noteX(f), cy: midY, r: 4.5, fill: '#4c3f33' }));
-    for (const f of DOUBLE_INLAYS) {
-      const off = this.rowGap * Math.min(2, (n - 1) / 2) * 0.6;
-      this.svg.append(el('circle', { cx: this.noteX(f), cy: midY - off, r: 4.5, fill: '#4c3f33' }));
-      this.svg.append(el('circle', { cx: this.noteX(f), cy: midY + off, r: 4.5, fill: '#4c3f33' }));
-    }
+    const inlay = (f: number, y: number) => this.svg.append(el('circle', { cx: this.noteX(f), cy: y, r: this.r(f, 5.5), class: 'fb-inlay' }));
+    for (const f of INLAYS) inlay(f, midY);
+    for (const f of DOUBLE_INLAYS) for (const side of [-1, 1]) inlay(f, midY + side * this.rowGap * (n > 4 ? 1 : 0.5));
 
     for (let f = 1; f <= this.frets; f++) {
       const x = this.fretX(f);
-      this.svg.append(el('line', { x1: x, y1: boardTop, x2: x, y2: boardBottom, stroke: '#8c8577', 'stroke-width': 1.6 }));
+      this.svg.append(el('line', { x1: x, y1: boardTop, x2: x, y2: boardBottom, class: 'fb-fret', 'stroke-width': 1.5 * u }));
       if (INLAYS.includes(f) || DOUBLE_INLAYS.includes(f)) {
-        const num = el('text', { x: this.noteX(f), y: boardBottom + 12, 'text-anchor': 'middle', class: 'fb-fretnum' });
+        const num = el('text', { x: this.noteX(f), y: boardBottom + 16 * u, 'text-anchor': 'middle', class: 'fb-fretnum', 'font-size': 13 * u });
         num.textContent = String(f);
         this.svg.append(num);
       }
     }
-    this.svg.append(el('rect', { x: this.fretX(0) - 2.5, y: boardTop, width: 5, height: boardBottom - boardTop, fill: '#ddd5c4', rx: 1 }));
+    this.svg.append(el('rect', { x: this.fretX(0) - 3 * u, y: boardTop, width: 6 * u, height: boardBottom - boardTop, class: 'fb-nut' }));
 
     if (capo > 0) {
-      const cx = (this.fretX(capo) + this.fretX(capo - 1)) / 2 + (this.opts.lefty ? -1 : 1) * 4;
-      this.svg.append(el('rect', { x: cx - 5, y: boardTop - 4, width: 10, height: boardBottom - boardTop + 8, rx: 4, class: 'fb-capo' }));
+      const cx = (this.fretX(capo) + this.fretX(capo - 1)) / 2 ;
+      this.svg.append(el('rect', { x: cx - 6 * u, y: boardTop, width: 12 * u, height: boardBottom - boardTop, rx: 4 * u, class: 'fb-capo' }));
     }
 
     for (let s = 0; s < n; s++) {
       const y = this.rowY(s);
-      const thickness = 0.8 + (s / Math.max(1, n - 1)) * 1.8;
-      this.svg.append(el('line', { x1: x0, y1: y, x2: x1, y2: y, stroke: '#c9c2b2', 'stroke-width': thickness, opacity: 0.85 }));
-      const labelX = this.opts.lefty ? this.width - 14 : 14;
-      const g = el('g', { class: 'fb-string-label' });
-      g.append(el('rect', { x: labelX - 12, y: y - 7.5, width: 24, height: 15, rx: 4 }));
-      const t = el('text', { x: labelX, y: y + 4, 'text-anchor': 'middle' });
+      const thickness = (1.4 + (s / Math.max(1, n - 1)) * 1.6) * u;
+      const line = this.onString(s, 'fb-string');
+      line.append(el('line', { x1: x0, y1: y, x2: x1, y2: y, 'stroke-width': thickness }));
+      this.svg.append(line);
+      const labelX = this.mirror(12 * u);
+      const g = this.onString(s, 'fb-string-label');
+      g.append(el('rect', { x: labelX - 12 * u, y: y - this.rowGap / 2, width: 24 * u, height: this.rowGap, rx: 4 * u }));
+      const t = el('text', { x: labelX, y: y + 5 * u, 'text-anchor': 'middle', 'font-size': 14 * u });
       t.textContent = labels[s];
       g.append(t);
       const title = el('title', {});
@@ -295,10 +351,10 @@ export class Fretboard {
     for (let s = 0; s < n; s++) {
       const y = this.rowY(s);
       for (let f = 0; f <= this.frets; f++) {
-        const [a, b] = f === 0 ? [this.mirror(this.nutX - 30), this.mirror(this.nutX - 3)] : [this.fretX(f - 1), this.fretX(f)];
-        const g = el('g', { class: 'fb-cell' });
+        const [a, b] = f === 0 ? [this.mirror(this.nutX - 30 * u), this.mirror(this.nutX - 3 * u)] : [this.fretX(f - 1), this.fretX(f)];
+        const g = this.onString(s, 'fb-cell');
         g.append(el('rect', { x: Math.min(a, b), y: y - this.rowGap / 2, width: Math.abs(b - a), height: this.rowGap }));
-        g.append(el('circle', { cx: this.noteX(f), cy: y, r: 7 }));
+        g.append(el('circle', { cx: this.noteX(f), cy: y, r: this.r(f, 13) }));
         g.addEventListener('click', () => this.play(s, Math.max(f, capo)));
         this.hitLayer.append(g);
       }
@@ -311,9 +367,9 @@ export class Fretboard {
     if (!name) return;
     const x = this.noteX(fret);
     const y = this.rowY(string);
-    const g = el('g', { class: 'fb-tap' });
-    g.append(el('circle', { cx: x, cy: y, r: 8.5 }));
-    g.append(this.label(x, y, this.text(string, fret, name)));
+    const g = this.onString(string, 'fb-tap');
+    g.append(el('circle', { cx: x, cy: y, r: this.r(fret, 15) }));
+    g.append(this.label(x, y, this.text(string, fret, name), 13));
     g.addEventListener('animationend', () => g.remove());
     this.svg.insertBefore(g, this.hitLayer);
   }
@@ -336,10 +392,10 @@ export class Fretboard {
     const [lo, hi] = scale.window ?? [this.capo, this.frets];
     if (scale.window) {
       // Shade the hand position.
-      const a = lo === 0 ? this.mirror(this.nutX - 30) : this.fretX(lo - 1);
+      const a = lo === 0 ? this.mirror(this.nutX - 30 * this.u) : this.fretX(lo - 1);
       const b = this.fretX(Math.min(hi, this.frets));
       this.scaleLayer.append(
-        el('rect', { x: Math.min(a, b), y: this.top - 9, width: Math.abs(b - a), height: this.rowY(n - 1) - this.top + 18, rx: 4, class: 'fb-window' }),
+        el('rect', { x: Math.min(a, b), y: this.top - this.rowGap / 2, width: Math.abs(b - a), height: this.rowGap * n, class: 'fb-window' }),
       );
     }
     for (let s = 0; s < n; s++) {
@@ -350,10 +406,10 @@ export class Fretboard {
         const x = this.noteX(f);
         const y = this.rowY(s);
         const root = pc === scale.root;
-        const g = el('g', { class: `fb-sc${root ? ' fb-root' : ''}${this.allowed(s, pc) ? '' : ' fb-out'}` });
-        g.append(el('circle', { cx: x, cy: y, r: 7 }));
+        const g = this.onString(s, `fb-sc${root ? ' fb-root' : ''}${this.allowed(s, pc) ? '' : ' fb-out'}`);
+        g.append(el('circle', { cx: x, cy: y, r: this.r(f, 9.5) }));
         const label = this.opts.labels === 'frets' ? String(f - this.capo) : this.opts.labels === 'intervals' ? degree : scale.name(pc);
-        g.append(this.label(x, y, label));
+        g.append(this.label(x, y, label, 10.5));
         this.scaleLayer.append(g);
       }
     }
@@ -376,15 +432,15 @@ export class Fretboard {
         const out = this.allowed(s, pc) ? '' : ' fb-out';
         // Next chord first: its rings sit around the current chord's dots where they share a note.
         if (next?.tones.has(pc)) {
-          const g = el('g', { class: `fb-ctn${out}` });
-          g.append(el('circle', { cx: x, cy: y, r: 9.5 }));
+          const g = this.onString(s, `fb-ctn${out}`);
+          g.append(el('circle', { cx: x, cy: y, r: this.r(f, 13) }));
           this.chordLayer.append(g);
         }
         const role = cur?.tones.get(pc);
         if (!role) continue;
-        const g = el('g', { class: `fb-ct${pc === cur!.root ? ' fb-ct-root' : role === '3' || role === '♭3' ? ' fb-ct-third' : ''}${out}` });
-        g.append(el('circle', { cx: x, cy: y, r: 7.5 }));
-        g.append(this.label(x, y, role));
+        const g = this.onString(s, `fb-ct${pc === cur!.root ? ' fb-ct-root' : role === '3' || role === '♭3' ? ' fb-ct-third' : ''}${out}`);
+        g.append(el('circle', { cx: x, cy: y, r: this.r(f, 10.5) }));
+        g.append(this.label(x, y, role, 11));
         this.chordLayer.append(g);
       }
     }
@@ -415,16 +471,18 @@ export class Fretboard {
         if (!pick && !mark) continue;
         const x = this.noteX(f);
         const y = this.rowY(s);
-        const g = el('g', { class: mark ? 'fb-mark' : 'fb-pick' });
-        g.append(el('circle', { cx: x, cy: y, r: mark ? 10.5 : 7.5 }));
-        g.append(this.label(x, y, l.name(pc)));
+        const g = this.onString(s, mark ? 'fb-mark' : 'fb-pick');
+        g.append(el('circle', { cx: x, cy: y, r: this.r(f, mark ? 13.5 : 11) }));
+        g.append(this.label(x, y, l.name(pc), 11));
         this.limitLayer.append(g);
       }
     }
   }
 
-  private label(x: number, y: number, s: string) {
-    const t = el('text', { x, y: y + 3.3, 'text-anchor': 'middle', class: s.length > 1 ? 'fb-small' : '' });
+  /** A dot's text, `px` tall on screen (a little smaller for two letters or digits). */
+  private label(x: number, y: number, s: string, px: number) {
+    const size = Math.min(px * this.u, this.rowGap * 0.6) * (s.length > 1 ? 0.86 : 1);
+    const t = el('text', { x, y: y + size * 0.35, 'text-anchor': 'middle', 'font-size': size.toFixed(2) });
     t.textContent = s;
     return t;
   }
@@ -433,6 +491,7 @@ export class Fretboard {
     const key = JSON.stringify([current, upcoming]);
     if (key === this.lastKey) return;
     this.lastKey = key;
+    this.shown = [current, upcoming];
     this.notesLayer.replaceChildren();
     const n = this.labels.length;
     const place = (note: FretNote) => {
@@ -447,24 +506,26 @@ export class Fretboard {
     for (const note of upcoming) {
       const p = place(note);
       if (!p || note.kind === 'dead') continue;
-      const g = el('g', { class: 'fb-next' });
-      g.append(el('circle', { cx: p.x, cy: p.y, r: 8.5 }));
-      g.append(this.label(p.x, p.y, text(note, p.fret)));
+      const g = this.onString(note.string, 'fb-next');
+      g.append(el('circle', { cx: p.x, cy: p.y, r: this.r(p.fret, 13) }));
+      g.append(this.label(p.x, p.y, text(note, p.fret), 12));
       this.notesLayer.append(g);
     }
 
     for (const note of current) {
       const p = place(note);
       if (!p) continue;
-      const g = el('g', { class: `fb-note fb-${note.kind}${note.held ? ' fb-held' : ''}` });
-      if (!note.held && note.kind !== 'dead') g.append(el('circle', { cx: p.x, cy: p.y, r: 18, fill: 'url(#fb-glow)' }));
+      const g = this.onString(note.string, `fb-note fb-${note.kind}${note.held ? ' fb-held' : ''}`);
+      const r = this.r(p.fret, 16);
       if (note.kind === 'harmonic') {
-        g.append(el('rect', { x: p.x - 7.5, y: p.y - 7.5, width: 15, height: 15, rx: 2, transform: `rotate(45 ${p.x} ${p.y})`, class: 'fb-dot' }));
+        const d = r * 0.86;
+        g.append(el('rect', { x: p.x - d, y: p.y - d, width: d * 2, height: d * 2, rx: 2 * this.u, transform: `rotate(45 ${p.x} ${p.y})`, class: 'fb-dot' }));
       } else {
-        g.append(el('circle', { cx: p.x, cy: p.y, r: note.kind === 'dead' ? 8 : 8.5, class: 'fb-dot' }));
+        g.append(el('circle', { cx: p.x, cy: p.y, r, class: 'fb-dot' }));
       }
-      g.append(this.label(p.x, p.y, note.kind === 'dead' ? '×' : text(note, p.fret)));
+      g.append(this.label(p.x, p.y, note.kind === 'dead' ? '×' : text(note, p.fret), 15));
       this.notesLayer.append(g);
     }
+    this.reveal(current.map((note) => note.fret + this.capo).filter((f) => f <= this.frets));
   }
 }

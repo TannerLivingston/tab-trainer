@@ -32,6 +32,7 @@ export const scenarios = {
     async run({ wait, key, click, clickAt, drag, caption, barPoint, page }) {
       await caption('Let There Be Light — Polyphia  ·  .gp (Guitar Pro 7), two guitar tracks');
       await wait(2000);
+      await click('#railTracks');
       await click('.track[data-index="1"] .track-eye');
       await caption('Show both guitars stacked on the sheet');
       await wait(2500);
@@ -130,10 +131,11 @@ scenarios.practiceTools = {
     const ov = await page.locator('.ov-canvas').boundingBox();
     const barX = (bar) => ov.x + ((bar + 0.5) / 112) * ov.width;
     const ovY = ov.y + 26;
-    await caption('New: arrangement overview of every track and bar (bottom)');
+    await caption('The bar map: every bar of the song, and which tracks play in it');
     await wait(3000);
-    await click('.ov-name[data-index="1"]');
-    await caption('Click a track in the overview to view it');
+    await click('#railTracks');
+    await click('.track[data-index="1"] .track-main');
+    await caption('Click a track to view it');
     await wait(2500);
     await click('.track[data-index="0"] .track-eye');
     await caption('Stack both guitars; activity lights show who is playing');

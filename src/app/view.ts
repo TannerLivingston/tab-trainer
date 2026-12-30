@@ -1,9 +1,10 @@
-// Display settings: stave profile, layout, zoom (and pinch), themes, tone, panels, sidebar.
+// Display settings: stave profile, layout, zoom (and pinch), themes, tone, panels, drawer.
 import * as alphaTab from '@coderline/alphatab';
 import { prefersReducedMotion } from '../a11y';
 import { toast } from '../toast';
+import type { DrawerPanel, Prefs } from '../storage';
 import { type Tone } from '../tone';
-import { $, activeTone, api, app, applyTheme, hasStudioBank, isPlaying, persistPrefs, prefs, segmented, segmentedMark, setPlaying, SP, viewport } from './ctx';
+import { $, activeTone, api, app, applyTheme, hasStudioBank, isLight, isPlaying, persistPrefs, prefs, segmented, segmentedMark, setPlaying, SP, viewport } from './ctx';
 import { setWait, waitOn } from './mic';
 import { fretboard, overview } from './parts';
 import { loadSoundBank } from './song';
@@ -11,6 +12,8 @@ import { loadSoundBank } from './song';
 export function setPanel(cls: 'show-fretboard' | 'show-overview' | 'show-chords', btn: string, on: boolean) {
   app.classList.toggle(cls, on);
   $(btn).classList.toggle('on', on);
+  // The neck's height depends on what else is open.
+  fretboard.resize();
 }
 
 export function toggleFretboard() {
@@ -51,9 +54,13 @@ function applyAppTheme() {
   const root = document.documentElement;
   if (prefs.appTheme === 'auto') delete root.dataset.appTheme;
   else root.dataset.appTheme = prefs.appTheme;
-  const light = prefs.appTheme === 'light' || (prefs.appTheme === 'auto' && window.matchMedia('(prefers-color-scheme: light)').matches);
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', light ? '#ffffff' : '#181b20');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', isLight() ? '#f3f6f7' : '#10181d');
   requestAnimationFrame(() => overview.draw());
+  // A sheet that matches the page is drawn again in the new colours.
+  if (prefs.sheet !== 'match' || app.dataset.sheet === (isLight() ? 'light' : 'dark')) return;
+  applyTheme(api.settings, prefs.sheet);
+  api.updateSettings();
+  api.render();
 }
 
 export function applyToneChoice() {
@@ -85,17 +92,36 @@ export function setZoom(z: number) {
 
 const showZoom = () => document.querySelectorAll('.zoom-label').forEach((el) => (el.textContent = `${prefs.zoom}%`));
 
-const DRAWER_QUERY = '(max-width: 1100px)';
+/** Up to this width the panel lies over the sheet instead of beside it. */
+const DRAWER_QUERY = window.matchMedia('(max-width: 1240px)');
 
-export function toggleSidebar() {
-  if (window.matchMedia(DRAWER_QUERY).matches) {
-    app.classList.toggle('sidebar-open');
-    return;
+let drawer: Prefs['drawer'] = 'none';
+let lastPanel: DrawerPanel = prefs.drawer === 'none' ? 'tracks' : prefs.drawer;
+
+/** Open a panel beside the sheet (or close it). Remembered, except where it covers the sheet. */
+export function setDrawer(panel: Prefs['drawer']) {
+  drawer = panel;
+  app.classList.toggle('sidebar-open', panel !== 'none');
+  if (panel !== 'none') {
+    lastPanel = panel;
+    for (const el of $('sidebar').querySelectorAll<HTMLElement>('[data-panel]')) el.classList.toggle('current', el.dataset.panel === panel);
+    segmentedMark('drawerTabs', panel);
+    $('sidebar').scrollTop = 0;
   }
-  prefs.sidebar = !prefs.sidebar;
+  for (const b of document.querySelectorAll<HTMLElement>('.rail-btn[data-panel]')) {
+    b.classList.toggle('active', b.dataset.panel === panel);
+    b.setAttribute('aria-expanded', String(b.dataset.panel === panel));
+  }
+  $('drawerBtn').setAttribute('aria-expanded', String(panel !== 'none'));
+  if (DRAWER_QUERY.matches || prefs.drawer === panel) return;
+  prefs.drawer = panel;
   persistPrefs();
-  app.classList.toggle('sidebar-collapsed', !prefs.sidebar);
 }
+
+export const toggleDrawer = () => setDrawer(drawer === 'none' ? lastPanel : 'none');
+
+/** The panel is open on top of the sheet (tablets and phones). */
+export const drawerCovers = () => drawer !== 'none' && DRAWER_QUERY.matches;
 
 export function init() {
   $('fretBtn').onclick = toggleFretboard;
@@ -119,10 +145,10 @@ export function init() {
 
   applyAppTheme();
 
-  segmented('themeSwatches', prefs.theme, (v) => {
-    prefs.theme = v as typeof prefs.theme;
+  segmented('themeSwatches', prefs.sheet, (v) => {
+    prefs.sheet = v as typeof prefs.sheet;
     persistPrefs();
-    applyTheme(api.settings, prefs.theme);
+    applyTheme(api.settings, prefs.sheet);
     api.updateSettings();
     api.render();
   });
@@ -234,12 +260,24 @@ export function init() {
     viewport.addEventListener('pointercancel', end);
   }
 
-  app.classList.toggle('sidebar-collapsed', !prefs.sidebar);
+  const panelButtons = document.querySelectorAll<HTMLElement>('.rail-btn[data-panel]');
 
-  $('sidebarToggle').onclick = toggleSidebar;
+  for (const b of panelButtons) b.onclick = () => setDrawer(drawer === b.dataset.panel ? 'none' : (b.dataset.panel as DrawerPanel));
 
-  // On phones/tablets the sidebar is a drawer over the sheet: tapping the sheet closes it.
-  document.querySelector('.stage')!.addEventListener('pointerdown', () => app.classList.remove('sidebar-open'));
+  segmented('drawerTabs', lastPanel, (v) => setDrawer(v as DrawerPanel));
+
+  $('drawerBtn').onclick = toggleDrawer;
+
+  $('drawerClose').onclick = () => {
+    setDrawer('none');
+    // Back to the button that opens it, for the keyboard. Phones have one for all three panels.
+    [$('drawerBtn'), ...panelButtons].find((b) => b.offsetParent && (b.id === 'drawerBtn' || b.dataset.panel === lastPanel))?.focus({ preventScroll: true });
+  };
+
+  setDrawer(DRAWER_QUERY.matches ? 'none' : prefs.drawer);
+
+  // Where the panel covers the sheet, tapping the sheet closes it.
+  document.querySelector('.stage')!.addEventListener('pointerdown', () => drawerCovers() && setDrawer('none'));
 
   setPanel('show-fretboard', 'fretBtn', prefs.fretboard);
 

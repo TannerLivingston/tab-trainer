@@ -13,26 +13,13 @@ export function setSpeed(pct: number, quiet = false) {
   state.speed = pct;
   api.playbackSpeed = pct / 100;
   $<HTMLInputElement>('speed').value = String(pct);
-  updateSpeedLabel();
+  $('speedLabel').textContent = `${pct}%`;
+  $('speedLabel').classList.toggle('changed', pct !== 100);
   if (state.trainer) updateTrainerLabel();
   if (!quiet) {
     toast(`Speed ${pct}%`, { key: 'speed' });
     persistSong();
   }
-}
-
-let currentOriginalTempo = 0;
-/** The score's own tempo where playback is (the speed label shows it scaled). */
-export function setOriginalTempo(bpm: number) {
-  if (bpm === currentOriginalTempo) return;
-  currentOriginalTempo = bpm;
-  updateSpeedLabel();
-}
-
-function updateSpeedLabel() {
-  const bpm = currentOriginalTempo ? ` · ♩${Math.round((currentOriginalTempo * state.speed) / 100)}` : '';
-  $('speedLabel').textContent = `${state.speed}%${bpm}`;
-  $('speedLabel').classList.toggle('changed', state.speed !== 100);
 }
 
 /** While the trainer runs its button shows where it is: "70% → 100%". */
@@ -119,6 +106,10 @@ export function init() {
 
   $('speed').ondblclick = () => setSpeed(100);
 
+  $('speedDown').onclick = () => setSpeed(state.speed - 5);
+
+  $('speedUp').onclick = () => setSpeed(state.speed + 5);
+
   $('speedPresets').addEventListener('click', (e) => {
     const b = (e.target as HTMLElement).closest<HTMLElement>('[data-speed]');
     if (!b) return;
@@ -158,11 +149,14 @@ export function init() {
 
   $<HTMLInputElement>('masterVol').value = String(prefs.volume);
 
+  $('volLabel').textContent = String(prefs.volume);
+
   api.masterVolume = prefs.volume / 100;
 
   $<HTMLInputElement>('masterVol').oninput = (e) => {
     prefs.volume = Number((e.target as HTMLInputElement).value);
     api.masterVolume = prefs.volume / 100;
+    $('volLabel').textContent = String(prefs.volume);
     persistPrefs();
   };
 }

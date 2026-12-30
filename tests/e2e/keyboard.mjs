@@ -39,6 +39,7 @@ check(await until(() => /Ode to Joy/.test(window.api?.score?.title ?? ''), 30000
 await page.waitForFunction(() => api.isReadyForPlayback, null, { timeout: 60000 });
 await page.click('#tipsClose').catch(() => {});
 
+check((await tabTo('#railTracks')) && (await page.keyboard.press('Enter'), await page.isVisible('.track .mute')), 'Enter on Tracks opens the panel');
 check(await tabTo('.track .mute'), 'Tab reaches a track’s Mute');
 await page.keyboard.press('Space');
 check((await page.evaluate(() => api.score.tracks[0].playbackInfo.isMute)) && !(await playing()), 'Space mutes the track, and does not start the music');

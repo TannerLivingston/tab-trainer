@@ -64,11 +64,13 @@ const loudness = async (page) => {
 const [normal, muted, soloed, recorded] = await Promise.all([
   open('Greensleeves').then(loudness),
   open('Ode').then(async (page) => {
+    await page.click('#railTracks');
     await page.locator('.track .mute').first().click();
     await pick(page, 'Greensleeves');
     return { level: await loudness(page), shown: await page.locator('.track .mute.on').count() };
   }),
   open('Ode').then(async (page) => {
+    await page.click('#railTracks');
     await page.locator('.track .solo').last().click();
     await page.waitForTimeout(500); // saved a moment later
     await pick(page, 'Greensleeves');

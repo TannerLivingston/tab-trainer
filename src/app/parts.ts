@@ -1,4 +1,4 @@
-// The long-lived parts of the page: fretboard, scale overlay, arrangement overview, bar notes,
+// The long-lived parts of the page: fretboard, scale overlay, bar map, bar notes,
 // wait mode with its inputs, and the practice log. Their callbacks reach into the feature
 // modules, but only when called, so it's safe that those load first.
 import { EchoGame } from '../echo';
@@ -22,10 +22,9 @@ import { onEchoResult, renderEchoStatus } from './echo';
 import { applyLimit } from './fretboardAids';
 import { setLoopBars, setLooping } from './loops';
 import { isTargetNote, onTargetResult, renderTargetStatus, renderTuner, renderWaitHearing, renderWaitStatus, showHeard, waitOn } from './mic';
-import { sectionAt } from './sections';
+import { placeSections, sectionAt } from './sections';
 import { soloMidi, soloPitch } from './solo';
 import { persistSong } from './song';
-import { selectTrack } from './tracks';
 import { seekToBar } from './transport';
 
 export const fretboard = new Fretboard($('fretboard'));
@@ -54,7 +53,7 @@ export const scaleControls = new ScaleControls(fretboard, {
   },
 });
 
-// Arrangement overview. It must exist before anything subscribes to the player: alphaTab replays
+// The bar map. It must exist before anything subscribes to the player: alphaTab replays
 // some events synchronously on subscribe, and those handlers touch the overview.
 export const overview = new Overview($('overview'), {
   seekBar: (bar) => seekToBar(bar),
@@ -64,7 +63,7 @@ export const overview = new Overview($('overview'), {
     setLooping(true, true);
     if (!isPlaying()) seekToBar(start);
   },
-  selectTrack: (i, toggle) => selectTrack(i, toggle),
+  placeSections: (barWidth) => placeSections(barWidth),
   describeBar: (bar) => {
     const mb = api.score?.masterBars[bar];
     if (!mb) return '';

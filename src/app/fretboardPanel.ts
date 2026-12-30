@@ -5,10 +5,10 @@ import { pluck } from '../pluck';
 import type { SongState } from '../storage';
 import { noteName, tuningInfo } from '../tuning';
 import { setupChords, updateNumerals } from './chordSheet';
-import { $, api, app, type Beat, escapeHtml, prefs, state, trackColor } from './ctx';
+import { $, api, app, type Beat, escapeHtml, prefs, state } from './ctx';
 import { limitClick, refreshAids, setFbTools } from './fretboardAids';
 import { moveWaitMute, refreshTargets } from './mic';
-import { fretboard, scaleControls, waitMode } from './parts';
+import { fretboard, overview, scaleControls, waitMode } from './parts';
 import { updateRetabUi } from './retabUi';
 import { drillClick, drillNeckChanged } from './drill';
 import { STANDARD_TUNING } from '../scaleControls';
@@ -23,19 +23,20 @@ export function setupFretboard() {
   const tun = tuningInfo(track);
   const trackChanged = state.fbTrack !== track.index;
   state.fbTrack = track.index;
+  overview.setTrack(track.index);
   setupChords();
   updateRetabUi();
   if (waitMode.active && trackChanged) moveWaitMute();
   if (trackChanged) refreshTargets();
   if (!tun) {
-    $('fbTrack').textContent = `${track.name} has no fretboard`;
+    $('fbTrack').innerHTML = `<b>${escapeHtml(track.name || `Track ${track.index + 1}`)}</b> <span>has no fretboard</span>`;
     fretboard.setup(['E', 'B', 'G', 'D', 'A', 'E'], 0);
     fretboard.show([]);
     refreshScale();
     refreshAids();
     return;
   }
-  $('fbTrack').innerHTML = `<i style="background:${trackColor(track.index)}"></i>${escapeHtml(track.name)} · ${escapeHtml(tun.name)}${tun.capo ? ` · capo ${tun.capo}` : ''}`;
+  $('fbTrack').innerHTML = `<b>${escapeHtml(track.name || `Track ${track.index + 1}`)}</b> <span>${escapeHtml(tun.name)}${tun.capo ? `, capo ${tun.capo}` : ''}</span>`;
   fretboard.setup(staff.tuning.map(noteName), staff.capo, staff.tuning);
   refreshScale();
   fretboard.onNoteClick = (s, fret) => {
@@ -56,7 +57,7 @@ export function setupFretboard() {
  */
 export function setupFreeFretboard() {
   if (api.score) return;
-  $('fbTrack').textContent = 'Standard tuning';
+  $('fbTrack').innerHTML = '<b>Fretboard</b> <span>Standard tuning</span>';
   fretboard.setup(STANDARD_TUNING.map(noteName), 0, STANDARD_TUNING);
   fretboard.onNoteClick = (s, fret) => {
     const midi = STANDARD_TUNING[s] + fret;

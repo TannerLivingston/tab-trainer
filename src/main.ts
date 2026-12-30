@@ -4,7 +4,7 @@
 // a handler must never run before the modules it touches exist.
 import { installA11y } from './a11y';
 import { prefs } from './app/ctx'; // the player, preferences and shared state come first
-import './app/parts'; // fretboard, overview, bar notes, wait mode, mic, practice log
+import './app/parts'; // fretboard, bar map, bar notes, wait mode, mic, practice log
 import * as changes from './app/changes';
 import * as chordSheet from './app/chordSheet';
 import * as drill from './app/drill';
@@ -23,6 +23,8 @@ import * as recording from './app/recording';
 import * as retabUi from './app/retabUi';
 import * as routine from './app/routine';
 import * as song from './app/song';
+import * as sections from './app/sections';
+import * as sheetColors from './app/sheetColors';
 import * as solo from './app/solo';
 import * as soundCheck from './app/soundCheck';
 import * as stand from './app/stand';
@@ -31,7 +33,7 @@ import * as transport from './app/transport';
 import * as view from './app/view';
 import './style.css';
 
-for (const m of [menus, library, exercise, changes, song, tracks, loops, practice, view, recording, transport, chordSheet, fretboardAids, drill, retabUi, progress, pedals, stand, mic, solo, soundCheck, routine, keyboard]) m.init();
+for (const m of [sheetColors, menus, library, exercise, changes, song, tracks, loops, sections, practice, view, recording, transport, chordSheet, fretboardAids, drill, retabUi, progress, pedals, stand, mic, solo, soundCheck, routine, keyboard]) m.init();
 
 // With no song open, the fretboard is a standard-tuned neck to explore scales on.
 setupFreeFretboard();

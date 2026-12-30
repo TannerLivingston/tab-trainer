@@ -113,6 +113,8 @@ const prefs = some({
   zoom: num,
   view: oneOf('default', 'tab', 'score'),
   layout: oneOf('page', 'horizontal'),
+  sheet: oneOf('match', 'paper', 'sepia', 'night'),
+  // In backups from before the sheet matched the page.
   theme: oneOf('paper', 'sepia', 'night'),
   fretboard: bool,
   fbLabels: oneOf('notes', 'frets', 'intervals'),
@@ -121,6 +123,7 @@ const prefs = some({
   volume: num,
   metronome: bool,
   countIn: bool,
+  drawer: oneOf('none', 'tracks', 'practice', 'song'),
   sidebar: bool,
   tone: oneOf('studio', 'basic'),
   chords: bool,

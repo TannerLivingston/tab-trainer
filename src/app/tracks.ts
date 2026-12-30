@@ -2,7 +2,7 @@
 import * as alphaTab from '@coderline/alphatab';
 import { tuningInfo } from '../tuning';
 import { chordList, markChord } from './chordSheet';
-import { $, api, app, escapeHtml, ICONS, state, type Track, trackColor } from './ctx';
+import { $, api, app, escapeHtml, ICONS, state, type Track } from './ctx';
 import { setupFretboard, showFretboardBeats } from './fretboardPanel';
 import { overview } from './parts';
 import { updatePitchUi } from './practice';
@@ -30,7 +30,6 @@ export function buildTrackList() {
     const li = document.createElement('li');
     li.className = 'track';
     li.dataset.index = String(track.index);
-    li.style.setProperty('--track-color', trackColor(track.index));
     const tun = tuningInfo(track);
     const staff = track.staves[0];
     let sub = '';
@@ -98,7 +97,7 @@ function refreshTrackList() {
   }
   const anySolo = score.tracks.some((t) => t.playbackInfo.isSolo);
   const silent = score.tracks.filter((t) => t.playbackInfo.isMute || (anySolo && !t.playbackInfo.isSolo)).map((t) => t.index);
-  overview.setTrackState(state.visibleTracks, silent);
+  overview.setMuted(silent);
 }
 
 export function applyMixer() {
@@ -152,7 +151,6 @@ export function init() {
     if (key !== lastActive) {
       lastActive = key;
       for (const li of $('trackList').querySelectorAll<HTMLElement>('.track')) li.classList.toggle('active', active.has(Number(li.dataset.index)));
-      overview.setActivity(active);
     }
     if (app.classList.contains('show-fretboard')) showFretboardBeats(e.activeBeats);
     if (chordList && app.classList.contains('show-chords')) {

@@ -39,14 +39,37 @@ export function buildSections(score: Score) {
       };
     host.append(b);
   });
-  const add = document.createElement('button');
-  add.className = 'section-chip add';
-  add.textContent = '+ Section';
-  add.title = 'Mark a section starting at the current bar (X)';
-  add.onclick = () => editSection(Math.max(0, state.currentBar));
-  host.append(add);
   overview.setSections(list);
   refreshSectionChips();
+}
+
+/**
+ * Lay the section buttons out above their bars on the bar map, as wide as the room to the next one.
+ * When some would be too small to read or press, they go back to a row of their own and this returns
+ * null (the map then draws what fits). The spans returned are where bar numbers shouldn't go.
+ */
+export function placeSections(barWidth: number): [number, number][] | null {
+  const host = $('sections');
+  const chips = [...host.children] as HTMLElement[];
+  const total = api.score?.masterBars.length ?? 0;
+  const room = state.sections.map((s, i) => ((state.sections[i + 1]?.startBar ?? total) - s.startBar) * barWidth - 4);
+  host.classList.add('on-map');
+  for (const c of chips) c.style.cssText = '';
+  const widths = chips.map((c) => c.scrollWidth + 1);
+  // A pickup bar's name can go: the start is one tap on its bar, or on "Back to start".
+  const small = room.map((r, i) => r < Math.max(24, i ? Math.min(widths[i], 40) : widths[i]));
+  const fits = !small.slice(1).includes(true);
+  host.classList.toggle('on-map', fits);
+  if (!fits) return null;
+  if (small[0] && chips[0]) chips[0].style.display = 'none';
+  return chips.flatMap((c, i): [number, number][] => {
+    if (i === 0 && small[0]) return [];
+    const x = state.sections[i].startBar * barWidth;
+    const w = Math.max(24, Math.min(widths[i], room[i]));
+    c.style.left = `${x}px`;
+    c.style.width = `${w}px`;
+    return [[x, x + w]];
+  });
 }
 
 /** Inline editor for naming (or removing) your own section mark at `bar`. */
@@ -111,6 +134,7 @@ export function refreshSectionChips() {
   for (let i = 0; i < chips.length; i++) {
     chips[i].classList.toggle('looped', i === state.loopedSection);
     chips[i].classList.toggle('current', i === cur);
+    chips[i].setAttribute('aria-pressed', String(i === state.loopedSection));
   }
 }
 
@@ -120,4 +144,8 @@ export function sectionAt(bar: number) {
     if (bar >= s.startBar) idx = i;
   });
   return idx;
+}
+
+export function init() {
+  $('addSection').onclick = () => api.score && editSection(Math.max(0, state.currentBar));
 }

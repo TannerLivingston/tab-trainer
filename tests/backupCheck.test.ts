@@ -7,7 +7,7 @@ const EVIL = '<img src=x onerror=alert(1)>';
 /** One of everything the app saves, as it saves it. */
 const SAVED: Record<string, unknown> = {
   'woodshed.prefs': {
-    zoom: 100, view: 'tab', layout: 'page', theme: 'night', fretboard: true, fbLabels: 'intervals', lefty: false, overview: true, volume: 80,
+    zoom: 100, view: 'tab', layout: 'page', sheet: 'night', drawer: 'practice', theme: 'night', fretboard: true, fbLabels: 'intervals', lefty: false, overview: true, volume: 80,
     metronome: false, countIn: true, sidebar: true, tone: 'studio', chords: false, follow: true, appTheme: 'auto', seenTips: true, dailyGoal: 20,
     pedals: { left: { key: 'PageUp', action: 'restart' }, right: { key: 'PageDown', action: 'playpause' } },
     waitInput: 'midi', waitChords: 'any', audioOutput: 'direct', practice: 'progression:key=C', waitFor: 'thirds', chordTones: { practice: true, songs: false },

@@ -1,7 +1,7 @@
 // Menus and dialogs: popups, print, backup/restore, MIDI export, install, help, about.
 import { type BackupContents, makeBackup, readBackup, restoreBackup } from '../storage';
 import { toast } from '../toast';
-import { $, api, closePopups, persistPrefs, POPUPS, prefs, THEMES } from './ctx';
+import { $, api, closePopups, persistPrefs, POPUPS, prefs, SCORE_INFO, THEMES } from './ctx';
 import { loadBytes, renderLibrary } from './library';
 import { practiceLog } from './parts';
 import { persistSong } from './song';
@@ -79,6 +79,8 @@ export function init() {
     // Always print black on white, whatever sheet theme is on screen.
     const p = THEMES.paper;
     api.print(undefined, {
+      // The title and credits are left off the sheet on screen (the header has them), not off paper.
+      notation: { elements: new Map(SCORE_INFO.map((e) => [e, true])) },
       display: { resources: { mainGlyphColor: '#000000', secondaryGlyphColor: '#00000066', staffLineColor: p.staff, barSeparatorColor: '#000000', barNumberColor: p.barNum, scoreInfoColor: '#000000' } },
     });
   };

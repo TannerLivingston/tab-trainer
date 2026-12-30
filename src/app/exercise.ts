@@ -258,6 +258,8 @@ export function init() {
     persistPrefs();
     renderKeyChords();
   });
+  $('railExercises').onclick = () => setPractice(true);
+
   $('practiceClose').onclick = () => setPractice(false);
   $('practiceModal').onclick = (e) => {
     if (e.target === $('practiceModal')) setPractice(false);

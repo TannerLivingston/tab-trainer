@@ -2,9 +2,8 @@
 // helpers. Everything else builds on this; it depends on no other app module.
 import * as alphaTab from '@coderline/alphatab';
 import { prefersReducedMotion } from '../a11y';
-import { TRACK_COLORS } from '../overview';
 import { type Original, type Recording } from '../playalong';
-import { loadPrefs, type SavedLoop, savePrefs, type SongState, type TrackFingering } from '../storage';
+import { loadPrefs, type SavedLoop, savePrefs, type SheetTheme, type SongState, type TrackFingering } from '../storage';
 import { installToneRouting, setOutputRoute, setTone, studioBankAvailable, type Tone } from '../tone';
 
 export type Track = alphaTab.model.Track;
@@ -44,13 +43,20 @@ export const activeTone = (): Tone => (prefs.tone === 'studio' && hasStudioBank 
 
 setTone(activeTone());
 
+/** The interface is light: chosen, or following the device. */
+export const isLight = () => prefs.appTheme === 'light' || (prefs.appTheme === 'auto' && window.matchMedia('(prefers-color-scheme: light)').matches);
+
+/** Sheet colours. `dark` and `light` sit straight on the page (see --bg in style.css); the rest are papers. */
 export const THEMES = {
-  paper: { bg: '#fdfcf8', main: '#1b1b1b', secondary: '#1b1b1b66', staff: '#a5a5a5', barSep: '#2a2a2a', barNum: '#c8401a', info: '#1b1b1b' },
-  sepia: { bg: '#f4ead5', main: '#33261a', secondary: '#33261a70', staff: '#a08e72', barSep: '#4a3a28', barNum: '#a8461f', info: '#33261a' },
-  night: { bg: '#1b1e23', main: '#e4e7eb', secondary: '#e4e7eb70', staff: '#5d6570', barSep: '#8a929c', barNum: '#f2a33a', info: '#e4e7eb' },
+  dark: { bg: '#10181d', main: '#dce4e8', secondary: '#dce4e880', staff: '#50626d', barSep: '#dce4e8', barNum: '#aebcc4', info: '#dce4e8' },
+  light: { bg: '#f3f6f7', main: '#1e2a31', secondary: '#1e2a3180', staff: '#93a2ab', barSep: '#1e2a31', barNum: '#4c5c66', info: '#1e2a31' },
+  paper: { bg: '#fdfcf8', main: '#1b1b1b', secondary: '#1b1b1b66', staff: '#a5a5a5', barSep: '#2a2a2a', barNum: '#5a5a5a', info: '#1b1b1b' },
+  sepia: { bg: '#f4ead5', main: '#33261a', secondary: '#33261a70', staff: '#a08e72', barSep: '#4a3a28', barNum: '#6b553d', info: '#33261a' },
+  night: { bg: '#1b1e23', main: '#e4e7eb', secondary: '#e4e7eb70', staff: '#5d6570', barSep: '#8a929c', barNum: '#a5aeb8', info: '#e4e7eb' },
 } as const;
 
-export function applyTheme(settings: alphaTab.Settings, name: keyof typeof THEMES) {
+export function applyTheme(settings: alphaTab.Settings, sheet: SheetTheme) {
+  const name = sheet === 'match' ? (isLight() ? 'light' : 'dark') : sheet;
   const t = THEMES[name];
   const r = settings.display.resources;
   const c = (v: string) => alphaTab.model.Color.fromJson(v)!;
@@ -60,8 +66,28 @@ export function applyTheme(settings: alphaTab.Settings, name: keyof typeof THEME
   r.barSeparatorColor = c(t.barSep);
   r.barNumberColor = c(t.barNum);
   r.scoreInfoColor = c(t.info);
-  document.documentElement.style.setProperty('--paper', t.bg);
+  // For what sheetColors.ts marks: alphaTab leaves these out of its theme once a bar has colours of its own.
+  for (const [k, v] of [['--paper', t.bg], ['--staff', t.staff], ['--bar-num', t.barNum], ['--ink', t.main]]) document.documentElement.style.setProperty(k, v);
   app.dataset.sheet = name;
+}
+
+/** What the header and the Song panel already show, so the sheet starts with the music. Prints have it. */
+export const SCORE_INFO = (['ScoreTitle', 'ScoreSubTitle', 'ScoreArtist', 'ScoreAlbum', 'ScoreWords', 'ScoreMusic', 'ScoreWordsAndMusic'] as const).map(
+  (k) => alphaTab.NotationElement[k],
+);
+
+/** Bigger, bolder tab than alphaTab's own, in the app's typefaces. */
+function applyFonts(settings: alphaTab.Settings) {
+  const { Font, FontStyle, FontWeight } = alphaTab.model;
+  const font = (family: string, size: number, bold: boolean) =>
+    Font.withFamilyList([family, 'Arial', 'sans-serif'], size, FontStyle.Plain, bold ? FontWeight.Bold : FontWeight.Regular);
+  const r = settings.display.resources;
+  for (const [element, f] of [...r.elementFonts]) r.elementFonts.set(element, font('Red Hat Text', f.size, false));
+  r.elementFonts.set(alphaTab.NotationElement.EffectMarker, font('Red Hat Display', 15, true));
+  r.barNumberFont = font('Red Hat Text', 12, true);
+  r.tablatureFont = font('Red Hat Display', 18, true);
+  r.graceFont = font('Red Hat Display', 14, true);
+  r.engravingSettings.tabLineSpacing = 18;
 }
 
 export const SP = alphaTab.StaveProfile;
@@ -94,7 +120,11 @@ settings.fillFromJson({
   },
 });
 
-applyTheme(settings, prefs.theme);
+for (const e of SCORE_INFO) settings.notation.elements.set(e, false);
+
+applyFonts(settings);
+
+applyTheme(settings, prefs.sheet);
 
 export const api = new alphaTab.AlphaTabApi($('alphaTab'), settings);
 
@@ -197,8 +227,6 @@ export const fmtTime = (ms: number) => {
 export const fmtSemis = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
 
 export const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-
-export const trackColor = (i: number) => TRACK_COLORS[i % TRACK_COLORS.length];
 
 export function setLoading(text: string | null) {
   $('loading').classList.toggle('show', text !== null);

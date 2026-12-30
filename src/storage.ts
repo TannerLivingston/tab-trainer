@@ -10,7 +10,8 @@ export interface Prefs {
   zoom: number;
   view: 'default' | 'tab' | 'score';
   layout: 'page' | 'horizontal';
-  theme: 'paper' | 'sepia' | 'night';
+  /** The sheet: on the page's own background, or one of three papers. */
+  sheet: SheetTheme;
   fretboard: boolean;
   fbLabels: 'notes' | 'frets' | 'intervals';
   lefty: boolean;
@@ -18,7 +19,8 @@ export interface Prefs {
   volume: number;
   metronome: boolean;
   countIn: boolean;
-  sidebar: boolean;
+  /** The panel open beside the sheet, if any. */
+  drawer: DrawerPanel | 'none';
   tone: 'studio' | 'basic';
   chords: boolean;
   follow: boolean;
@@ -49,6 +51,9 @@ export interface Prefs {
   /** The Practice dialog's "chords in this key": triads, 7ths or 9ths. */
   keyChords: 'triads' | 'sevenths' | 'ninths';
 }
+
+export type SheetTheme = 'match' | 'paper' | 'sepia' | 'night';
+export type DrawerPanel = 'tracks' | 'practice' | 'song';
 
 export interface NeckLimitPref {
   mode: 'none' | 'string' | 'strings23' | 'three' | 'five';
@@ -99,7 +104,7 @@ const DEFAULT_PREFS: Prefs = {
   zoom: 100,
   view: 'default',
   layout: 'page',
-  theme: 'paper',
+  sheet: 'match',
   fretboard: false,
   fbLabels: 'notes',
   lefty: false,
@@ -107,7 +112,7 @@ const DEFAULT_PREFS: Prefs = {
   volume: 80,
   metronome: false,
   countIn: false,
-  sidebar: true,
+  drawer: 'none',
   tone: 'studio',
   chords: false,
   follow: true,
@@ -151,7 +156,10 @@ function write(key: string, value: unknown) {
 }
 
 export function loadPrefs(): Prefs {
-  return { ...DEFAULT_PREFS, ...(read<Prefs>(PREFS_KEY) ?? {}) };
+  const saved: Partial<Prefs> & { theme?: SheetTheme } = read<Prefs & { theme: SheetTheme }>(PREFS_KEY) ?? {};
+  // The sheet used to be paper unless you picked another; a picked one is kept.
+  if (!saved.sheet && (saved.theme === 'sepia' || saved.theme === 'night')) saved.sheet = saved.theme;
+  return { ...DEFAULT_PREFS, ...saved };
 }
 export function savePrefs(p: Prefs) {
   write(PREFS_KEY, p);
