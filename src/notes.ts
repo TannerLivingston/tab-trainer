@@ -157,7 +157,7 @@ export class BarNotes {
     for (const n of this.notes) {
       const li = document.createElement('li');
       li.className = 'bar-note';
-      li.innerHTML = `<span class="bn-bar">${n.bar + 1}</span><span class="bn-text">${esc(n.text)}</span>`;
+      li.innerHTML = `<b class="bn-bar">Bar ${n.bar + 1}:</b> <span class="bn-text">${esc(n.text)}</span>`;
       li.title = 'Jump to this bar';
       li.onclick = () => this.cb.seekBar(n.bar);
       li.ondblclick = (e) => {

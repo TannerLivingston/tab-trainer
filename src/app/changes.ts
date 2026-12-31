@@ -11,7 +11,7 @@ import { type ChangePair, changePair, changesExercise, type ChangesSettings } fr
 import { voicingOptions } from '../practice/voicings';
 import { PracticeLog } from '../practiceLog';
 import { audition, chordCard, restoreFocus, strum } from './chordCards';
-import { $, escapeHtml, isPlaying, persistPrefs, prefs, segmented, segmentedMark, setPlaying } from './ctx';
+import { $, isPlaying, persistPrefs, prefs, segmented, segmentedMark, setPlaying } from './ctx';
 import { drillOn, setDrill } from './drill';
 import { inputStarting, releaseInput, setWait, startInput, waitWanted } from './mic';
 import { midiIn, practiceLog } from './parts';
@@ -107,7 +107,7 @@ function drawCount(n: number) {
 
 function drawBest() {
   const best = pair ? PracticeLog.changesBest(pair.id) : null;
-  $('cmBest').innerHTML = pair && best !== null ? `Best for ${escapeHtml(pair.id)}: <b>${best}</b>` : '';
+  $('cmBest').innerHTML = pair && best !== null ? `Best: <b>${best}</b> change${best === 1 ? '' : 's'}` : '';
 }
 
 function drawRecent() {
@@ -125,7 +125,7 @@ function drawRecent() {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'chip-toggle';
-    b.textContent = `${p.chords[0].name} ↔ ${p.chords[1].name}${best !== null ? ` · ${best}` : ''}`;
+    b.textContent = `${p.chords[0].name} ↔ ${p.chords[1].name}${best !== null ? `, ${best}` : ''}`;
     b.title = `Practise ${p.id}${best !== null ? ` (best: ${best} a minute)` : ''}`;
     b.setAttribute('aria-pressed', String(pair?.id === p.id && exerciseId(type, settings) === exerciseId(type, r!.settings)));
     b.onclick = () => choose(r!.settings);
@@ -141,7 +141,7 @@ function rememberPair() {
 
 /** Lock the dialog's settings during a round, so the pair can't change under the count. */
 function lock(on: boolean) {
-  $('practiceModal').querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLButtonElement>('#pxFields [data-field], #cmRecent button, #cmPair button, #cmInput button, #pxCreate').forEach((el) => {
+  $('practiceModal').querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLButtonElement>('#pxTypes button, #pxFields [data-field], #cmRecent button, #cmPair button, #cmInput button, #pxCreate').forEach((el) => {
     if (on) el.dataset.wasDisabled = String(el.disabled);
     el.disabled = on || el.dataset.wasDisabled === 'true';
     if (!on) delete el.dataset.wasDisabled;

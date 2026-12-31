@@ -15,6 +15,10 @@ export function setSpeed(pct: number, quiet = false) {
   $<HTMLInputElement>('speed').value = String(pct);
   $('speedLabel').textContent = `${pct}%`;
   $('speedLabel').classList.toggle('changed', pct !== 100);
+  for (const b of document.querySelectorAll<HTMLElement>('[data-speed]')) {
+    b.classList.toggle('on', b.dataset.speed === String(pct));
+    b.setAttribute('aria-pressed', String(b.dataset.speed === String(pct)));
+  }
   if (state.trainer) updateTrainerLabel();
   if (!quiet) {
     toast(`Speed ${pct}%`, { key: 'speed' });
@@ -72,7 +76,7 @@ export function updatePitchUi() {
   if (state.pitch === want) {
     tip.innerHTML = `<span class="ok">✓</span> Playback now matches a standard-tuned guitar.`;
   } else {
-    tip.innerHTML = `<b>${escapeHtml(tun.name)}</b> — no guitar in that tuning? Either shift playback ${fmtSemis(want)} and play the same frets in standard, or re-tab the frets for standard to match the recording's pitch.<div class="tip-actions"><button class="link-btn" data-a="pitch">Shift playback ${fmtSemis(want)}</button><button class="link-btn" data-a="retab">Re-tab for standard</button></div>`;
+    tip.innerHTML = `<b>${escapeHtml(tun.name)}</b>: no guitar in that tuning? Either shift playback ${fmtSemis(want)} and play the same frets in standard, or re-tab the frets for standard to match the recording's pitch.<div class="tip-actions"><button class="link-btn" data-a="pitch">Shift playback ${fmtSemis(want)}</button><button class="link-btn" data-a="retab">Re-tab for standard</button></div>`;
     tip.querySelector<HTMLElement>('[data-a="pitch"]')!.onclick = () => setPitch(want);
     const std = PRESETS.find((p) => p.tuning.length === track!.staves[0].tuning.length && /Standard/.test(p.name));
     const rb = tip.querySelector<HTMLElement>('[data-a="retab"]')!;
@@ -115,6 +119,11 @@ export function init() {
     if (!b) return;
     setSpeed(Number(b.dataset.speed));
     closePopups();
+  });
+
+  $('trainerPresets').addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>('[data-speed]');
+    if (b) setSpeed(Number(b.dataset.speed));
   });
 
   $('trainerBtn').onclick = (e) => {

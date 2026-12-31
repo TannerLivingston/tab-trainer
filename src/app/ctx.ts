@@ -247,13 +247,22 @@ export const ICONS = {
     '<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>',
   synth: '<svg viewBox="0 0 24 24"><path d="M2 12h3l2-6 4 12 3-9 2 3h6" /></svg>',
   eye: '<svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg>',
+  target: '<svg viewBox="0 0 24 24"><path d="M20.5 12A8.5 8.5 0 1 1 12 3.5" /><path d="M16 12a4 4 0 1 1-4-4" /><path d="M12 12l8-8M17 4v3h3" /></svg>',
+  frets: '<svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="1.5" /><path d="M3 12h18M8 7v10M12.5 7v10M17 7v10" /></svg>',
+  grid: '<svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="16" rx="1.5" /><path d="M9.7 4v16M14.3 4v16M5 9.3h14M5 14.7h14" /></svg>',
+  bars: '<svg viewBox="0 0 24 24"><path d="M4 20V13M10 20V9M16 20V5M21 20H3" /></svg>',
+  mic: '<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>',
+  clock: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" /><path d="M12 7v5l3 2" /></svg>',
+  open: '<svg viewBox="0 0 24 24"><path d="M12 15V4M7 9l5-5 5 5M5 20h14" /></svg>',
+  play: '<svg viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z" class="fill" /></svg>',
+  pause: '<svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14" /></svg>',
+  swap: '<svg viewBox="0 0 24 24"><path d="M4 8h15l-3-3M20 16H5l3 3" /></svg>',
   close: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg>',
   loop: '<svg viewBox="0 0 24 24"><path d="M17 2l3 3-3 3M3 11V9a4 4 0 0 1 4-4h13M7 22l-3-3 3-3M21 13v2a4 4 0 0 1-4 4H4" /></svg>',
   note: '<svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></svg>',
 };
 
 export const POPUPS: [string, string][] = [
-  ['libraryBtn', 'libraryMenu'],
   ['displayBtn', 'displayMenu'],
   ['moreBtn', 'moreMenu'],
   ['speedPresetsBtn', 'speedPresets'],

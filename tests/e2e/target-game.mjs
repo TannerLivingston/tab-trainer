@@ -111,7 +111,7 @@ await page.keyboard.press('Escape');
 await page.click('#libraryBtn');
 await page.evaluate(() => document.querySelector('#libraryMenu .practice-item').click());
 await page.waitForSelector('#practiceModal:not([hidden])');
-await page.selectOption('#px-type', 'targets');
+await page.click('#pxTypes [data-type=targets]');
 check((await page.inputValue('#px-aim')) === 'tones', 'Target notes is listed, aiming at any chord tone');
 await page.selectOption('#px-key', '0:major');
 await page.fill('#px-progression', 'I–IV');

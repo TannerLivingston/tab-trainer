@@ -35,9 +35,8 @@ export const SOLO_KEEP = 5;
 /** The practice time of one-minute changes is logged under this key, like a song's. */
 export const CHANGES_SONG = 'practice:changes';
 
-// Dark-mode categorical slots, validated against the panel surface (see dataviz palette check).
-const SERIES = ['#3987e5', '#d95926', '#199e70', '#c98500', '#d55181'];
-const OTHER = '#4a515b';
+/** How the lines of a chart are told apart: colour belongs to the strings here, so by their dashes (and a name at each end). */
+const DASHES = ['', '8 5', '2 5', '12 4 2 4', '16 5'];
 
 const read = <T,>(key: string, fallback: T): T => {
   try {
@@ -58,7 +57,7 @@ export const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMont
 const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 const fmtMin = (ms: number) => {
   const m = Math.round(ms / 60000);
-  return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m} min`;
+  return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`;
 };
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -121,6 +120,12 @@ export class PracticeLog {
   static totalFor(songKey: string) {
     const g = read<GlobalLog>(GLOBAL_KEY, { days: {}, titles: {} });
     return Object.values(g.days).reduce((sum, d) => sum + (d[songKey] ?? 0), 0);
+  }
+
+  /** The fastest full pass of one passage (in %, any day), or null if it hasn't been played through. */
+  static loopBest(songKey: string, start: number, end: number): number | null {
+    const days = Object.values(read<PassageLog>(passKey(songKey), {})[`${start}-${end}`] ?? {});
+    return days.length ? Math.max(...days.map((d) => d.best)) : null;
   }
 
   recordPass(start: number, end: number, speed: number) {
@@ -242,8 +247,8 @@ export class PracticeLog {
     return read<TargetLog>(targetKey(songKey), {});
   }
 
-  /** Fill `host` with the progress view for the current song. */
-  render(host: HTMLElement, nameFor: (start: number, end: number) => string) {
+  /** Fill `host` (which must be on screen: the charts fit its width) with the progress view for the current song. */
+  render(host: HTMLElement, nameFor: (start: number, end: number) => string, goal: number) {
     this.flush();
     const g = read<GlobalLog>(GLOBAL_KEY, { days: {}, titles: {} });
     const passages = read<PassageLog>(passKey(this.song), {});
@@ -264,22 +269,23 @@ export class PracticeLog {
       ['Streak', `${streak} day${streak === 1 ? '' : 's'}`],
       ['This song, all time', fmtMin(songTotal)],
     ];
+    const days = Array.from({ length: 14 }, (_, i) => dayKey(addDays(today, i - 13)));
     host.innerHTML = `
       <div class="pg-tiles">${tiles.map(([k, v]) => `<div class="pg-tile"><span>${k}</span><b>${v}</b></div>`).join('')}</div>
-      <label class="pg-goal">Daily goal <input type="number" min="5" max="240" step="5" id="pgGoal" /> minutes</label>
-      <section class="pg-chart"><h3>Practice time, last 14 days</h3><div class="pg-legend"><i style="background:${SERIES[0]}"></i>This song<i style="background:${OTHER}"></i>Other songs</div><div class="pg-plot" id="pgTime"></div></section>
-      <section class="pg-chart"><h3>Passage speed: best full pass each day</h3><div class="pg-legend" id="pgSpeedLegend"></div><div class="pg-plot" id="pgSpeed"></div></section>
-      <section class="pg-table-wrap"><h3>Passages</h3><table class="pg-table" id="pgTable"></table></section>
+      <div class="pg-cards">
+      <section class="pg-card"><h3>Minutes a day, ${dateRange(days)}</h3><div class="pg-legend"><i class="k-mine"></i>This song<i class="k-other"></i>Other songs</div><div class="pg-plot" id="pgTime"></div></section>
+      <section class="pg-card"><h3 id="pgSpeedTitle">Best full pass, by day</h3><div class="pg-plot" id="pgSpeed"></div></section>
+      <section class="pg-card"><h3>Passages</h3><table class="pg-table" id="pgTable"></table></section>
       ${targetTable(PracticeLog.targets(this.song))}
       ${drillTable(PracticeLog.drills())}
       ${echoTable(PracticeLog.echoes())}
       ${soloTable(PracticeLog.solos())}
-      ${changesSection(PracticeLog.changes())}`;
+      ${changesSection(PracticeLog.changes())}
+      </div>`;
 
     // --- Chart 1: minutes per day, this song stacked under other songs.
-    const days = Array.from({ length: 14 }, (_, i) => dayKey(addDays(today, i - 13)));
     const rows = days.map((d) => ({ d, mine: mine(d) / 60000, other: (total(d) - mine(d)) / 60000 }));
-    timeChart(host.querySelector('#pgTime')!, rows);
+    timeChart(host.querySelector('#pgTime')!, rows, goal);
 
     // --- Chart 2: best speed per passage per day (top 5 passages by passes).
     const ranked = Object.entries(passages)
@@ -288,17 +294,13 @@ export class PracticeLog {
         return { range, s, e, byDay, passes: Object.values(byDay).reduce((a, b) => a + b.passes, 0) };
       })
       .sort((a, b) => b.passes - a.passes);
-    const shown = ranked.slice(0, SERIES.length);
+    const shown = ranked.slice(0, DASHES.length);
     const speedDays = [...new Set(shown.flatMap((p) => Object.keys(p.byDay)))].sort().slice(-14);
-    const series = shown.map((p, i) => ({
-      name: nameFor(p.s, p.e),
-      color: SERIES[i],
-      values: speedDays.map((d) => p.byDay[d]?.best ?? null),
-    }));
-    host.querySelector('#pgSpeedLegend')!.innerHTML = series.map((s) => `<i style="background:${s.color}"></i>${esc(s.name)}`).join('');
+    const series = shown.map((p) => ({ name: nameFor(p.s, p.e), values: speedDays.map((d) => p.byDay[d]?.best ?? null) }));
+    if (speedDays.length) host.querySelector('#pgSpeedTitle')!.textContent = `Best full pass, ${dateRange(speedDays)}`;
     speedChart(host.querySelector('#pgSpeed')!, speedDays, series);
     const changesPlot = host.querySelector<HTMLElement>('#pgChanges');
-    if (changesPlot) changesChart(changesPlot, host.querySelector('#pgChangesLegend')!, PracticeLog.changes());
+    if (changesPlot) changesChart(changesPlot, PracticeLog.changes());
 
     // --- Table view of the same data (every passage, not just the charted five).
     const table = host.querySelector('#pgTable')!;
@@ -306,12 +308,12 @@ export class PracticeLog {
       table.outerHTML = '<p class="empty-note">Loop a passage and play it through: every full pass is logged with its speed.</p>';
     } else {
       table.innerHTML =
-        '<thead><tr><th>Passage</th><th>Bars</th><th>Passes</th><th>Best</th><th>Last practised</th></tr></thead><tbody>' +
+        '<thead><tr><th>Passage</th><th>Bars</th><th>Passes</th><th>Best</th><th>Last</th></tr></thead><tbody>' +
         ranked
           .map((p) => {
             const ds = Object.keys(p.byDay).sort();
             const best = Math.max(...Object.values(p.byDay).map((v) => v.best));
-            return `<tr><td>${esc(nameFor(p.s, p.e))}</td><td>${p.s + 1}–${p.e + 1}</td><td>${p.passes}</td><td>${best}%</td><td>${ds[ds.length - 1]}</td></tr>`;
+            return `<tr><td>${esc(nameFor(p.s, p.e))}</td><td>${p.s + 1}–${p.e + 1}</td><td>${p.passes}</td><td>${best}%</td><td>${shortDate(ds[ds.length - 1])}</td></tr>`;
           })
           .join('') +
         '</tbody>';
@@ -328,7 +330,7 @@ function drillTable(log: DrillLog) {
     const pct = Math.round((r.found / Math.max(1, r.found + r.wrong)) * 100);
     return `<tr><td>${shortDate(d)}</td><td>${r.solved} of ${r.asked}</td><td>${r.found}</td><td>${r.wrong}</td><td>${pct}%</td></tr>`;
   });
-  return `<section class="pg-table-wrap"><h3>Find the note</h3><table class="pg-table" id="pgDrills"><thead><tr><th>Day</th><th>Answered</th><th>Notes found</th><th>Wrong notes</th><th>Accuracy</th></tr></thead><tbody>${rows.join('')}</tbody></table></section>`;
+  return `<section class="pg-card"><h3>Find the note</h3><table class="pg-table" id="pgDrills"><thead><tr><th>Day</th><th>Answered</th><th>Notes found</th><th>Wrong notes</th><th>Accuracy</th></tr></thead><tbody>${rows.join('')}</tbody></table></section>`;
 }
 
 /** Call and response, last two weeks, newest first (nothing until it's been played). */
@@ -340,7 +342,7 @@ function echoTable(log: EchoLog) {
     const pct = Math.round((r.notes / Math.max(1, r.of + r.wrong)) * 100);
     return `<tr><td>${shortDate(d)}</td><td>${r.echoed} of ${r.rounds}</td><td>${r.notes} of ${r.of}</td><td>${r.wrong}</td><td>${pct}%</td></tr>`;
   });
-  return `<section class="pg-table-wrap"><h3>Call and response</h3><table class="pg-table" id="pgEchoes"><thead><tr><th>Day</th><th>Echoed</th><th>Notes in order</th><th>Wrong notes</th><th>Accuracy</th></tr></thead><tbody>${rows.join('')}</tbody></table></section>`;
+  return `<section class="pg-card"><h3>Call and response</h3><table class="pg-table" id="pgEchoes"><thead><tr><th>Day</th><th>Echoed</th><th>Notes in order</th><th>Wrong notes</th><th>Accuracy</th></tr></thead><tbody>${rows.join('')}</tbody></table></section>`;
 }
 
 /** Solo reviews, last two weeks, newest first (nothing until a take has been reviewed). */
@@ -352,7 +354,7 @@ function soloTable(log: SoloLog) {
     const r = log[d];
     return `<tr><td>${shortDate(d)}</td><td>${r.takes}</td><td>${r.notes}</td><td>${share(r.inScale, r.notes)}</td><td>${share(r.strongTones, r.strong)}</td></tr>`;
   });
-  return `<section class="pg-table-wrap"><h3>Solo reviews</h3><table class="pg-table" id="pgSolos"><thead><tr><th>Day</th><th>Takes</th><th>Notes</th><th>In the scale</th><th>Strong beats on chord tones</th></tr></thead><tbody>${rows.join('')}</tbody></table></section>`;
+  return `<section class="pg-card"><h3>Solo reviews</h3><table class="pg-table" id="pgSolos"><thead><tr><th>Day</th><th>Takes</th><th>Notes</th><th>In the scale</th><th>Strong beats on chord tones</th></tr></thead><tbody>${rows.join('')}</tbody></table></section>`;
 }
 
 /** Pairs most played first. */
@@ -371,16 +373,15 @@ function changesSection(log: ChangesLog) {
     const best = Math.max(...Object.values(byDay).map((d) => d.best));
     return `<tr><td>${esc(pair)}</td><td>${best}</td><td>${last.best}</td><td>${rounds}</td><td>${shortDate(days[days.length - 1])}</td></tr>`;
   });
-  return `<section class="pg-chart"><h3>One-minute changes: best minute each day</h3><div class="pg-legend" id="pgChangesLegend"></div><div class="pg-plot" id="pgChanges"></div></section>
-    <section class="pg-table-wrap"><h3>Chord changes per minute</h3><table class="pg-table" id="pgChangesTable"><thead><tr><th>Chords</th><th>Personal best</th><th>Last day's best</th><th>Rounds</th><th>Last played</th></tr></thead><tbody>${rows.join('')}</tbody></table></section>`;
+  return `<section class="pg-card"><h3>One-minute changes: best minute each day</h3><div class="pg-plot" id="pgChanges"></div></section>
+    <section class="pg-card"><h3>Chord changes per minute</h3><table class="pg-table" id="pgChangesTable"><thead><tr><th>Chords</th><th>Personal best</th><th>Last day's best</th><th>Rounds</th><th>Last played</th></tr></thead><tbody>${rows.join('')}</tbody></table></section>`;
 }
 
-function changesChart(host: HTMLElement, legend: Element, log: ChangesLog) {
-  const shown = rankPairs(log).slice(0, SERIES.length);
+function changesChart(host: HTMLElement, log: ChangesLog) {
+  const shown = rankPairs(log).slice(0, DASHES.length);
   const days = [...new Set(shown.flatMap((p) => Object.keys(p.byDay)))].sort().slice(-14);
-  const series = shown.map((p, i) => ({ name: p.pair, color: SERIES[i], values: days.map((d) => p.byDay[d]?.best ?? null) }));
-  legend.innerHTML = series.map((s) => `<i style="background:${s.color}"></i>${esc(s.name)}`).join('');
-  speedChart(host, days, series, { unit: '', tip: ' a minute', ref: null, minTop: 20, step: 20 });
+  const series = shown.map((p) => ({ name: p.pair, values: days.map((d) => p.byDay[d]?.best ?? null) }));
+  speedChart(host, days, series, { unit: '', tip: ' a minute', ref: null, fromZero: true, minTop: 20, step: 20 });
 }
 
 /** The target-note game's last two weeks for this song, newest first (nothing until it's been played). */
@@ -399,7 +400,7 @@ function targetTable(log: TargetLog) {
         }),
     );
   if (!rows.length) return '';
-  return `<section class="pg-table-wrap"><h3>Target notes: chord changes landed</h3><table class="pg-table" id="pgTargets"><thead><tr><th>Day</th><th>Aim</th><th>Landed</th><th>Accuracy</th><th>Best streak</th></tr></thead><tbody>${rows.join('')}</tbody></table></section>`;
+  return `<section class="pg-card"><h3>Target notes: chord changes landed</h3><table class="pg-table" id="pgTargets"><thead><tr><th>Day</th><th>Aim</th><th>Landed</th><th>Accuracy</th><th>Best streak</th></tr></thead><tbody>${rows.join('')}</tbody></table></section>`;
 }
 
 // ---------------------------------------------------------------------------
@@ -412,72 +413,75 @@ function svgEl(tag: string, attrs: Record<string, string | number>) {
   for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v));
   return n;
 }
-const shortDate = (d: string) => {
+const toDate = (d: string) => {
   const [y, m, day] = d.split('-').map(Number);
-  return new Date(y, m - 1, day).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  return new Date(y, m - 1, day);
 };
-function niceMax(v: number) {
-  if (v <= 0) return 10;
-  const step = Math.pow(10, Math.floor(Math.log10(v)));
-  return Math.ceil(v / step) * step;
-}
+const shortDate = (d: string) => toDate(d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+/** The days a chart covers: its axis then only needs the day of the month. */
+const dateRange = (days: string[]) => (days.length > 1 ? `${shortDate(days[0])} to ${shortDate(days[days.length - 1])}` : shortDate(days[0]));
 
-function frame(host: HTMLElement, yMax: number, yFmt: (v: number) => string) {
-  const W = 640;
-  const H = 180;
-  const pad = { l: 40, r: 12, t: 10, b: 24 };
-  const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, class: 'pg-svg' });
-  for (let i = 0; i <= 4; i++) {
-    const v = (yMax / 4) * i;
-    const y = pad.t + (H - pad.t - pad.b) * (1 - i / 4);
-    svg.append(svgEl('line', { x1: pad.l, x2: W - pad.r, y1: y, y2: y, class: i ? 'pg-grid' : 'pg-axis' }));
-    const t = svgEl('text', { x: pad.l - 6, y: y + 3.5, 'text-anchor': 'end', class: 'pg-tick' });
-    t.textContent = yFmt(v);
-    svg.append(t);
+/** A plot as wide as its place on the page, so its text is the same size on every screen. */
+function frame(host: HTMLElement, [yMin, yMax]: [number, number], step: number, yFmt: (v: number) => string, right = 8) {
+  const W = Math.max(260, Math.round(host.clientWidth) || 560);
+  const H = 210;
+  const pad = { l: 42, r: right, t: 14, b: 26 };
+  const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, class: 'pg-svg' }) as SVGSVGElement;
+  const y = (v: number) => pad.t + (H - pad.t - pad.b) * (1 - (v - yMin) / (yMax - yMin));
+  for (let v = yMin; v <= yMax + 0.001; v += step) {
+    svg.append(svgEl('line', { x1: pad.l, x2: W - pad.r, y1: y(v), y2: y(v), class: v > yMin ? 'pg-grid' : 'pg-axis' }));
+    svg.append(svgText(pad.l - 8, y(v) + 4, yFmt(v), 'end'));
   }
   host.replaceChildren(svg);
   const tip = document.createElement('div');
   tip.className = 'pg-tip';
   host.append(tip);
-  const y = (v: number) => pad.t + (H - pad.t - pad.b) * (1 - v / yMax);
-  return { svg, tip, W, H, pad, y };
+  return { svg, tip, W, pad, y, base: y(yMin) };
 }
 
-function showTip(host: HTMLElement, tip: HTMLElement, svg: SVGSVGElement, xView: number, html: string) {
+function svgText(x: number, y: number, text: string, anchor: string, cls = 'pg-tick') {
+  const t = svgEl('text', { x, y, 'text-anchor': anchor, class: cls });
+  t.textContent = text;
+  return t;
+}
+
+function showTip(host: HTMLElement, tip: HTMLElement, x: number, html: string) {
   tip.innerHTML = html;
   tip.style.display = 'block';
-  const scale = svg.getBoundingClientRect().width / 640;
-  const x = xView * scale;
-  tip.style.left = `${Math.min(Math.max(x, 70), host.clientWidth - 70)}px`;
+  tip.style.left = `${Math.min(Math.max(x, 80), host.clientWidth - 80)}px`;
 }
 
-function timeChart(host: HTMLElement, rows: { d: string; mine: number; other: number }[]) {
-  // At least 4 minutes high, so the axis reads 0 1 2 3 4m rather than rounding quarters of a minute.
-  const max = niceMax(Math.max(...rows.map((r) => r.mine + r.other), 4));
-  const { svg, tip, W, pad, y } = frame(host, max, (v) => `${Math.round(v)}m`);
+/** Round steps for an axis from 0 to at least `top`, about four of them. */
+function niceStep(top: number) {
+  const steps = [1, 2, 5, 10, 15, 30, 60, 120, 240];
+  return steps.find((s) => s * 4 >= top) ?? 480;
+}
+
+function timeChart(host: HTMLElement, rows: { d: string; mine: number; other: number }[], goal: number) {
+  const top = Math.max(goal, ...rows.map((r) => r.mine + r.other));
+  const step = niceStep(top);
+  const { svg, tip, W, pad, y, base } = frame(host, [0, Math.ceil(top / step) * step], step, String);
   const slot = (W - pad.l - pad.r) / rows.length;
-  const bw = Math.min(26, slot - 6);
+  const bw = Math.min(26, slot - 5);
+  // Every other day is named, or every third on a phone.
+  const every = slot < 24 ? 3 : 2;
   rows.forEach((r, i) => {
     const x = pad.l + slot * i + (slot - bw) / 2;
-    const base = y(0);
-    // This song sits on the baseline; other songs stack above with a 2px surface gap.
-    if (r.mine > 0) svg.append(svgEl('rect', { x, y: y(r.mine), width: bw, height: Math.max(1, base - y(r.mine)), rx: 3, fill: SERIES[0] }));
+    // This song sits on the baseline; other songs stack above with a 2px gap.
+    if (r.mine > 0) svg.append(svgEl('rect', { x, y: y(r.mine), width: bw, height: Math.max(1, base - y(r.mine)), rx: 3, class: 'pg-mine' }));
     if (r.other > 0) {
-      const top = y(r.mine + r.other);
-      const bottom = y(r.mine) - (r.mine > 0 ? 2 : 0);
-      svg.append(svgEl('rect', { x, y: top, width: bw, height: Math.max(1, bottom - top), rx: 3, fill: OTHER }));
+      const from = y(r.mine) - (r.mine > 0 ? 2 : 0);
+      svg.append(svgEl('rect', { x, y: y(r.mine + r.other), width: bw, height: Math.max(1, from - y(r.mine + r.other)), rx: 3, class: 'pg-other' }));
     }
-    if (i % 2 === 1 || rows.length <= 7) {
-      const t = svgEl('text', { x: x + bw / 2, y: base + 15, 'text-anchor': 'middle', class: 'pg-tick' });
-      t.textContent = shortDate(r.d);
-      svg.append(t);
-    }
+    if ((rows.length - 1 - i) % every === 0) svg.append(svgText(x + bw / 2, base + 18, String(toDate(r.d).getDate()), 'middle'));
     const hit = svgEl('rect', { x: pad.l + slot * i, y: pad.t, width: slot, height: base - pad.t, class: 'pg-hit' });
     hit.addEventListener('pointerenter', () =>
-      showTip(host, tip, svg as SVGSVGElement, x + bw / 2, `<b>${shortDate(r.d)}</b><br>This song ${Math.round(r.mine)} min<br>Other songs ${Math.round(r.other)} min`),
+      showTip(host, tip, x + bw / 2, `<b>${shortDate(r.d)}</b><br>This song ${Math.round(r.mine)} min<br>Other songs ${Math.round(r.other)} min`),
     );
     svg.append(hit);
   });
+  svg.append(svgEl('line', { x1: pad.l, x2: W - pad.r, y1: y(goal), y2: y(goal), class: 'pg-ref' }));
+  svg.append(svgText(W - pad.r, y(goal) - 5, 'daily goal', 'end', 'pg-tick pg-over'));
   host.addEventListener('pointerleave', () => (tip.style.display = 'none'));
 }
 
@@ -487,67 +491,62 @@ interface LineScale {
   /** After a value in the tooltip. */
   tip: string;
   ref: { value: number; label: string } | null;
+  /** Start the axis at 0; else just under the lowest value. */
+  fromZero: boolean;
   minTop: number;
   step: number;
 }
-const SPEED: LineScale = { unit: '%', tip: '%', ref: { value: 100, label: 'full tempo' }, minTop: 110, step: 40 };
+const SPEED: LineScale = { unit: '%', tip: '%', ref: { value: 100, label: 'full tempo' }, fromZero: false, minTop: 100, step: 25 };
 
-function speedChart(host: HTMLElement, days: string[], series: { name: string; color: string; values: (number | null)[] }[], scale = SPEED) {
+function speedChart(host: HTMLElement, days: string[], series: { name: string; values: (number | null)[] }[], scale = SPEED) {
   if (!days.length) {
     host.innerHTML = '<p class="empty-note pg-empty">No looped passages yet. Drag across some bars, loop them, and each full pass is logged here with its speed.</p>';
     return;
   }
-  // Round ticks: four steps of a multiple of 10 (0/30/60/90/120 for most songs).
-  const top = Math.max(scale.minTop, ...series.flatMap((s) => s.values.filter((v): v is number => v !== null)));
-  const max = Math.ceil(top / scale.step) * scale.step;
-  const { svg, tip, W, pad, y } = frame(host, max, (v) => `${Math.round(v)}${scale.unit}`);
-  const x = (i: number) => (days.length === 1 ? (pad.l + W - pad.r) / 2 : pad.l + 14 + ((W - pad.l - pad.r - 28) * i) / (days.length - 1));
+  const values = series.flatMap((s) => s.values.filter((v): v is number => v !== null));
+  const max = Math.ceil(Math.max(scale.minTop, ...values) / scale.step) * scale.step;
+  const min = scale.fromZero ? 0 : Math.max(0, Math.min(max - scale.step * 2, Math.floor(Math.min(...values) / scale.step) * scale.step));
+  const short = (name: string) => (name.length > 16 ? `${name.slice(0, 15)}…` : name);
+  // Room at the right for each line's name.
+  const room = Math.min(130, Math.max(...series.map((s) => short(s.name).length)) * 7 + 18);
+  const { svg, tip, W, pad, y, base } = frame(host, [min, max], scale.step, (v) => `${v}${scale.unit}`, room);
+  const x = (i: number) => (days.length === 1 ? (pad.l + W - pad.r) / 2 : pad.l + 12 + ((W - pad.l - pad.r - 20) * i) / (days.length - 1));
   // Reference: the song's written tempo.
   if (scale.ref) {
     svg.append(svgEl('line', { x1: pad.l, x2: W - pad.r, y1: y(scale.ref.value), y2: y(scale.ref.value), class: 'pg-ref' }));
-    const ref = svgEl('text', { x: W - pad.r - 2, y: y(scale.ref.value) - 4, 'text-anchor': 'end', class: 'pg-tick' });
-    ref.textContent = scale.ref.label;
-    svg.append(ref);
+    svg.append(svgText(pad.l + 4, y(scale.ref.value) - 5, scale.ref.label, 'start', 'pg-tick pg-over'));
   }
+  const every = Math.ceil((days.length * 26) / (W - pad.l - pad.r));
   days.forEach((d, i) => {
-    if (days.length > 8 && i % 2) return;
-    const t = svgEl('text', { x: x(i), y: y(0) + 15, 'text-anchor': 'middle', class: 'pg-tick' });
-    t.textContent = shortDate(d);
-    svg.append(t);
+    if ((days.length - 1 - i) % every === 0) svg.append(svgText(x(i), base + 18, String(toDate(d).getDate()), 'middle'));
   });
   const labels: { x: number; y: number; name: string }[] = [];
-  for (const s of series) {
+  series.forEach((s, k) => {
     const pts = s.values.map((v, i) => (v === null ? null : [x(i), y(v)])).filter((p): p is number[] => !!p);
-    if (pts.length > 1) svg.append(svgEl('polyline', { points: pts.map((p) => p.join(',')).join(' '), fill: 'none', stroke: s.color, 'stroke-width': 2, 'stroke-linejoin': 'round' }));
-    for (const [px, py] of pts) svg.append(svgEl('circle', { cx: px, cy: py, r: 4, fill: s.color, class: 'pg-dot' }));
-    if (pts.length) labels.push({ x: pts[pts.length - 1][0], y: pts[pts.length - 1][1], name: s.name });
-  }
-  // With few lines, label each at its last point so identity never rests on colour alone;
-  // nudge labels apart vertically so lines that end close together stay readable.
-  if (series.length <= 4) {
-    labels.sort((a, b) => a.y - b.y);
-    for (let i = 1; i < labels.length; i++) if (labels[i].y - labels[i - 1].y < 13) labels[i].y = labels[i - 1].y + 13;
-    for (const l of labels) {
-      const right = l.x > W - 150;
-      const t = svgEl('text', { x: right ? l.x - 9 : l.x + 9, y: l.y + 4, 'text-anchor': right ? 'end' : 'start', class: 'pg-label' });
-      t.textContent = l.name;
-      svg.append(t);
-    }
-  }
-  const cross = svgEl('line', { y1: pad.t, y2: y(0), class: 'pg-cross' });
+    if (!pts.length) return;
+    if (pts.length > 1) svg.append(svgEl('polyline', { points: pts.map((p) => p.join(',')).join(' '), class: `pg-line${k ? '' : ' pg-first'}`, 'stroke-dasharray': DASHES[k] }));
+    pts.forEach(([px, py], i) => svg.append(svgEl('circle', { cx: px, cy: py, r: i === pts.length - 1 ? 4.5 : 2.5, class: `pg-dot${k ? '' : ' pg-first'}` })));
+    const [lx, ly] = pts[pts.length - 1];
+    labels.push({ x: lx, y: ly, name: short(s.name) });
+  });
+  // Each line is named where it ends; names nudge apart so lines that end close together stay readable.
+  labels.sort((a, b) => a.y - b.y);
+  for (let i = 1; i < labels.length; i++) if (labels[i].y - labels[i - 1].y < 15) labels[i].y = labels[i - 1].y + 15;
+  const over = labels.length ? Math.max(0, labels[labels.length - 1].y - base + 2) : 0;
+  for (const l of labels) svg.append(svgText(l.x + 10, l.y - over + 4, l.name, 'start', 'pg-label'));
+  const cross = svgEl('line', { y1: pad.t, y2: base, class: 'pg-cross' });
   svg.append(cross);
   days.forEach((d, i) => {
-    const w = days.length === 1 ? W - pad.l - pad.r : (W - pad.l - pad.r - 28) / (days.length - 1);
-    const hit = svgEl('rect', { x: x(i) - w / 2, y: pad.t, width: w, height: y(0) - pad.t, class: 'pg-hit' });
+    const w = days.length === 1 ? W - pad.l - pad.r : (W - pad.l - pad.r - 20) / (days.length - 1);
+    const hit = svgEl('rect', { x: x(i) - w / 2, y: pad.t, width: w, height: base - pad.t, class: 'pg-hit' });
     hit.addEventListener('pointerenter', () => {
       cross.setAttribute('x1', String(x(i)));
       cross.setAttribute('x2', String(x(i)));
       cross.style.display = 'block';
       const lines = series
-        .filter((s) => s.values[i] !== null)
-        .map((s) => `<span><i style="background:${s.color}"></i>${esc(s.name)}</span><b>${s.values[i]}${scale.tip}</b>`)
+        .map((s, k) => (s.values[i] === null ? '' : `<span><svg viewBox="0 0 22 8"><line x1="1" x2="21" y1="4" y2="4" class="pg-line${k ? '' : ' pg-first'}" stroke-dasharray="${DASHES[k]}"/></svg>${esc(s.name)}</span><b>${s.values[i]}${scale.tip}</b>`))
         .join('');
-      showTip(host, tip, svg as SVGSVGElement, x(i), `<b>${shortDate(d)}</b><div class="pg-tip-grid">${lines || (scale === SPEED ? '<span>No passes</span>' : '<span>No rounds</span>')}</div>`);
+      showTip(host, tip, x(i), `<b>${shortDate(d)}</b><div class="pg-tip-grid">${lines || (scale === SPEED ? '<span>No passes</span>' : '<span>No rounds</span>')}</div>`);
     });
     svg.append(hit);
   });

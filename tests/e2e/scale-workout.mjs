@@ -42,7 +42,7 @@ check(axe.length === 0, `axe-core: ${axe.length ? axe.join(', ') : 'no violation
 // #6: Practice → Scale workout: A major, D shape, groups of 4.
 await page.click('#emptySamples .practice-item');
 await page.waitForSelector('#practiceModal:not([hidden])');
-await page.selectOption('#px-type', 'scales');
+await page.click('#pxTypes [data-type=scales]');
 await page.selectOption('#px-scale', 'major');
 check((await page.inputValue('#px-position')) === 'caged:1', 'positions follow the scale (box 1 → E shape)');
 await page.selectOption('#px-position', 'caged:2');

@@ -76,7 +76,9 @@ function sheetCard(c: ChordShape): HTMLElement {
     barre: shown.barre,
     note: voiced?.note ?? (preview ? 'preview: the tab is unchanged' : undefined),
     title: c.name,
-    sheet: { count: `${c.count}×` },
+    // Filled in by updateNumerals.
+    numeral: '',
+    tuning: staff.tuning,
     onPlay: () => {
       // Strum low → high, then jump to the first place the chord is used.
       const frets = shown.frets;
@@ -128,7 +130,7 @@ function sheetCard(c: ChordShape): HTMLElement {
 export function updateNumerals() {
   const key = chordList?.length ? scaleControls.sheetKey() : null;
   const label = $('chordsKey');
-  label.textContent = key ? `numerals in ${keyName(key)}` : '';
+  label.textContent = key ? `Numerals in ${keyName(key)}` : '';
   const why = key?.picked
     ? "The key picked in the fretboard's scale overlay"
     : exerciseOf(api.score)
@@ -140,7 +142,7 @@ export function updateNumerals() {
     const numeral = key && c?.name ? numeralFor(c.name, key) : '';
     card.querySelector('.chord-numeral')!.textContent = numeral;
     const note = card.querySelector('.chord-note')?.textContent;
-    if (c) card.querySelector<HTMLElement>('.chord-play')!.title = `${c.name || 'Unnamed shape'}${numeral ? ` (${numeral})` : ''} · used ${c.count}× · first in bar ${c.first.voice.bar.index + 1}${c.fromFile ? '' : ' (from the tab)'}${note ? ` · ${note}` : ''}`;
+    if (c) card.querySelector<HTMLElement>('.chord-play')!.title = `${c.name || 'Unnamed shape'}${numeral ? ` (${numeral})` : ''}, used ${c.count}×, first in bar ${c.first.voice.bar.index + 1}${c.fromFile ? '' : ' (from the tab)'}${note ? `, ${note}` : ''}`;
   }
 }
 

@@ -56,7 +56,7 @@ async function openPractice(type) {
   await page.click('#libraryBtn');
   await page.click('#libraryMenu .practice-item');
   await page.waitForSelector('#practiceModal:not([hidden])');
-  await page.selectOption('#px-type', type);
+  await page.click(`#pxTypes [data-type=${type}]`);
   await page.waitForTimeout(400);
 }
 

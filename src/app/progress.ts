@@ -1,6 +1,6 @@
 // Practice progress (P) and the daily-goal ring.
 import { toast } from '../toast';
-import { $, api, closePopups, persistPrefs, prefs, state } from './ctx';
+import { $, api, app, closePopups, persistPrefs, prefs, state } from './ctx';
 import { practiceLog } from './parts';
 import { commitRoutine, renderRoutineEntries, routinePendingMs } from './routine';
 
@@ -21,14 +21,15 @@ export function setProgress(open: boolean) {
   if (!open) return;
   commitRoutine();
   renderRoutineEntries();
-  $('progressSong').textContent = api.score ? `· ${api.score.title || state.fileName}` : '';
-  practiceLog.render($('progressBody'), passageName);
+  $('progressSong').textContent = api.score ? api.score.title || state.fileName : '';
+  practiceLog.render($('progressBody'), passageName, prefs.dailyGoal);
   const goal = $<HTMLInputElement>('pgGoal');
   goal.value = String(prefs.dailyGoal);
   goal.onchange = () => {
     prefs.dailyGoal = Math.max(5, Math.min(240, Math.round(Number(goal.value) || 20)));
     persistPrefs();
     updateGoalRing();
+    practiceLog.render($('progressBody'), passageName, prefs.dailyGoal);
   };
 }
 
@@ -41,6 +42,8 @@ export function updateGoalRing() {
   $('goalFill').setAttribute('stroke-dasharray', `${(frac * c).toFixed(1)} ${c.toFixed(1)}`);
   $('goalText').textContent = frac >= 1 ? '✓' : String(Math.floor(mins));
   $('goalOf').textContent = `of ${prefs.dailyGoal} min`;
+  // Phones have no ring: the start screen's header says it instead.
+  if (app.classList.contains('no-score')) $('songArtist').textContent = `${Math.floor(mins)} of ${prefs.dailyGoal} min today`;
   $('goalRing').classList.toggle('done', frac >= 1);
   $('goalRing').title = `Today: ${Math.floor(mins)} of ${prefs.dailyGoal} min practised`;
   $('goalRing').setAttribute('aria-label', $('goalRing').title);

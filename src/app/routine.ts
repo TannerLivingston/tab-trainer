@@ -1,4 +1,4 @@
-// Daily routine (roadmap #15) in the app: a small panel over the sheet with today's steps, each with
+// Daily routine (roadmap #15) in the app: a panel beside the sheet with today's steps, each with
 // its own clock. A step opens an existing exercise with its settings filled in for the key of the
 // day (src/routine.ts plans it all); the panel only times it, moves on (by itself when time's up, or
 // with Next), skips or swaps a step, and sums up at the end. Each exercise logs its own results as
@@ -45,7 +45,7 @@ import {
 import { keyName } from '../scales';
 import { songKey, storageFrozen } from '../storage';
 import { toast } from '../toast';
-import { $, api, app, escapeHtml, fmtTime, isPlaying, persistPrefs, prefs, setPlaying } from './ctx';
+import { $, api, app, escapeHtml, fmtTime, ICONS, isPlaying, persistPrefs, prefs, setPlaying } from './ctx';
 import { changesOn, stopChanges } from './changes';
 import { drillOn, setDrill } from './drill';
 import { openExercise, openPracticeWith, setPractice } from './exercise';
@@ -53,7 +53,7 @@ import { setWait, waitWanted } from './mic';
 import { practiceLog, scaleControls } from './parts';
 import { setProgress, updateGoalRing } from './progress';
 import { stopSolo } from './solo';
-import { toggleFretboard } from './view';
+import { setDrawer, toggleFretboard } from './view';
 
 const SAVE_KEY = 'woodshed.routine';
 /** The routine's own practice time (what no exercise logged) goes in the log under this key. */
@@ -197,6 +197,7 @@ function startRoutine() {
   // Today's plan from the current settings.
   day = planDay(settings(), d.date);
   startDay(day, stepStart(day.steps[0].use));
+  collapse(true);
   save();
   void openStep(day.steps[0]);
   run();
@@ -305,7 +306,22 @@ function onTick() {
 
 export function show(on: boolean) {
   $('routinePanel').hidden = !on;
+  // It has the same place as the Tracks and Practice panels: opened last, it's the one you see.
+  if (on && !app.classList.contains('routine-open')) {
+    setDrawer('none', false);
+    // On tablets and phones it's a strip above the exercise, with the steps folded away once it runs.
+    if (window.matchMedia('(max-width: 1240px)').matches) collapse(started(today()));
+  }
+  app.classList.toggle('routine-open', on);
   if (on) render();
+}
+
+function collapse(on: boolean) {
+  $('routinePanel').classList.toggle('collapsed', on);
+  const b = $('rtCollapse');
+  b.setAttribute('aria-expanded', String(!on));
+  b.title = on ? 'Show the steps' : 'Hide the steps';
+  b.setAttribute('aria-label', b.title);
 }
 
 /** Open the panel from a dialog (the Practice dialog or Progress), with focus on its main button. */
@@ -323,6 +339,27 @@ function openFromDialog() {
 
 const clock = (ms: number) => fmtTime(ms);
 
+/** The day's steps as list items, for the panel and the start screen. */
+function stepRows(d: RoutineDay) {
+  return d.steps.map((s, i) => {
+    const mark = s.status === 'done' ? '✓' : s.status === 'skipped' ? '–' : String(i + 1);
+    const state = s.status === 'done' ? 'done' : s.status === 'skipped' ? 'skipped' : s.status === 'active' ? (d.running ? 'now' : 'paused') : 'to do';
+    const time = s.status === 'todo' ? `${s.minutes} min` : s.status === 'active' ? `${clock(s.elapsed)} / ${clock(stepMs(s))}` : clock(s.elapsed);
+    const detail = s.status === 'done' || s.status === 'skipped' ? s.result || (s.status === 'skipped' ? 'skipped' : '') : stepDetail(s.use, d.date);
+    return `<li class="rt-step rt-${s.status}"${s.status === 'active' ? ' aria-current="step"' : ''} data-use="${s.use}">
+      <span class="rt-mark" aria-hidden="true">${mark}</span>
+      <span class="rt-what"><b>${escapeHtml(ACTIVITY_LABELS[s.use])}</b><span class="rt-detail">${escapeHtml(detail.charAt(0).toUpperCase() + detail.slice(1))}</span></span>
+      <span class="rt-time${s.status === 'active' && s.elapsed >= stepMs(s) ? ' up' : ''}">${time}<span class="rt-sr"> (${state})</span></span></li>`;
+  });
+}
+
+/** Redraw a list only when something in it changed (it's asked to every second). */
+function fill(list: HTMLElement, html: string) {
+  if (list.dataset.html === html) return;
+  list.dataset.html = html;
+  list.innerHTML = html;
+}
+
 function render() {
   const d = today();
   renderEntries(d);
@@ -333,28 +370,15 @@ function render() {
   panel.dataset.step = String(d.current);
   panel.dataset.use = step?.use ?? '';
   panel.dataset.state = !started(d) ? 'planned' : isDone ? 'done' : d.running ? 'running' : 'paused';
-  $('rtKey').textContent = keyName(d.key);
+  $('rtKey').textContent = `${keyName(d.key)}, ${plannedMinutes(d)} min`;
   $('rtTitle').textContent = isDone ? "Today's routine: done" : "Today's routine";
-  $('rtNow').textContent = step ? `${d.current + 1}/${d.steps.length} · ${clock(Math.max(0, stepMs(step) - step.elapsed))}` : '';
+  $('rtNow').innerHTML = step ? `<span>Step ${d.current + 1} of ${d.steps.length}: ${escapeHtml(ACTIVITY_LABELS[step.use])}</span> <b>${clock(step.elapsed)} / ${clock(stepMs(step))}</b>` : '';
+  const bars = d.steps.map((s) => `<i style="flex-grow:${s.minutes};--p:${s.status === 'done' || s.status === 'skipped' ? 100 : Math.min(100, Math.round((s.elapsed / stepMs(s)) * 100))}%"></i>`).join('');
+  if ($('rtBars').innerHTML !== bars) $('rtBars').innerHTML = bars;
 
-  const list = $('rtSteps');
-  const rows = d.steps.map((s, i) => {
-    const mark = s.status === 'done' ? '✓' : s.status === 'skipped' ? '–' : s.status === 'active' ? '▶' : String(i + 1);
-    const state = s.status === 'done' ? 'done' : s.status === 'skipped' ? 'skipped' : s.status === 'active' ? (d.running ? 'now' : 'paused') : 'to do';
-    const time = s.status === 'todo' ? `${s.minutes} min` : `${clock(s.elapsed)} / ${clock(stepMs(s))}`;
-    const detail = s.status === 'done' || s.status === 'skipped' ? s.result || (s.status === 'skipped' ? 'skipped' : '') : stepDetail(s.use, d.date);
-    return `<li class="rt-step rt-${s.status}"${s.status === 'active' ? ' aria-current="step"' : ''} data-use="${s.use}">
-      <span class="rt-mark" aria-hidden="true">${mark}</span>
-      <span class="rt-what"><b>${escapeHtml(ACTIVITY_LABELS[s.use])}</b><span class="rt-detail">${escapeHtml(detail)}</span></span>
-      <span class="rt-time${s.status === 'active' && s.elapsed >= stepMs(s) ? ' up' : ''}">${time}<span class="rt-sr"> (${state})</span></span></li>`;
-  });
+  const rows = stepRows(d);
   if (isDone) rows.push(`<li class="rt-total"><span>Total</span><b>${clock(spentMs(d))} of ${plannedMinutes(d)}:00</b></li>`);
-  // Only touch the list when something in it changed (it's redrawn every second).
-  const html = rows.join('');
-  if (list.dataset.html !== html) {
-    list.dataset.html = html;
-    list.innerHTML = html;
-  }
+  fill($('rtSteps'), rows.join(''));
 
   const hint = $('rtHint');
   if (!started(d)) hint.textContent = `${plannedMinutes(d)} minutes in ${keyName(d.key)}, the key of the day. Each step opens with everything set up.`;
@@ -378,12 +402,13 @@ function render() {
   $('rtStatus').textContent = up ? `Time's up: ${d.current === d.steps.length - 1 ? 'finish' : 'on to the next step'} when you're ready.` : '';
 
   const pauseBtn = $('rtPause');
-  pauseBtn.hidden = !step;
+  // Paused, Start says Resume.
+  pauseBtn.hidden = !step || !d.running;
   const pauseTitle = d.running ? 'Pause the timer' : 'Resume the timer';
   if (pauseBtn.title !== pauseTitle) {
     pauseBtn.title = pauseTitle;
     pauseBtn.setAttribute('aria-label', pauseTitle);
-    pauseBtn.innerHTML = d.running ? '<svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14" /></svg>' : '<svg viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z" /></svg>';
+    pauseBtn.innerHTML = `${d.running ? ICONS.pause : ICONS.play}<span>${d.running ? 'Pause' : 'Resume'}</span>`;
   }
 
   // Adjusting the steps: before the start, or for next time once it's done.
@@ -396,18 +421,24 @@ function renderEntries(d: RoutineDay) {
   let text: string;
   let action: string;
   if (!started(d)) {
-    text = `<b>Today's routine</b> in ${escapeHtml(keyName(d.key))} · ${d.steps.length} steps, ${plannedMinutes(d)} min`;
+    text = `<b>Today's routine</b> in ${escapeHtml(keyName(d.key))}, ${d.steps.length} steps, ${plannedMinutes(d)} min`;
     action = 'Start';
   } else if (finished(d)) {
-    text = `<b>Today's routine: done</b> ✓ · ${clock(spentMs(d))}`;
+    text = `<b>Today's routine: done</b>, ${clock(spentMs(d))}`;
     action = 'See summary';
   } else {
-    text = `<b>Today's routine</b> · step ${d.current + 1} of ${d.steps.length}: ${escapeHtml(ACTIVITY_LABELS[step!.use])} · ${clock(step!.elapsed)} of ${clock(stepMs(step!))}`;
+    text = `<b>Today's routine</b>, step ${d.current + 1} of ${d.steps.length}: ${escapeHtml(ACTIVITY_LABELS[step!.use])}, ${clock(step!.elapsed)} of ${clock(stepMs(step!))}`;
     action = step!.use === 'changes' ? (d.current === d.steps.length - 1 ? 'Finish' : 'Next step') : 'Show';
+  }
+  // The start screen has the whole plan.
+  if (app.classList.contains('no-score')) {
+    $('hrKey').textContent = `${keyName(d.key)}, ${plannedMinutes(d)} min`;
+    fill($('hrSteps'), stepRows(d).join(''));
+    $('hrStart').textContent = !started(d) ? 'Start routine' : finished(d) ? 'See summary' : 'Continue routine';
   }
   for (const host of [$('pxRoutine'), $('pgRoutine')]) {
     // The clock ticks in the text; the button stays the same element, so it keeps focus.
-    if (!host.firstChild) host.innerHTML = '<span class="rt-entry-text"></span><button class="btn small" data-a="routine"></button>';
+    if (!host.firstChild) host.innerHTML = '<span class="rt-entry-text"></span><button class="btn primary" data-a="routine"></button>';
     const span = host.querySelector('span')!;
     const button = host.querySelector('button')!;
     if (span.innerHTML !== text) span.innerHTML = text;
@@ -475,11 +506,12 @@ export function init() {
   $('rtSwap').onclick = () => void swapStep();
   $('rtPause').onclick = () => setRunning(!today().running);
   $('rtClose').onclick = () => show(false);
-  $('rtCollapse').onclick = () => {
-    const collapsed = $('routinePanel').classList.toggle('collapsed');
-    $('rtCollapse').setAttribute('aria-expanded', String(!collapsed));
-    $('rtCollapse').title = collapsed ? 'Show the steps' : 'Hide the steps';
-    $('rtCollapse').setAttribute('aria-label', $('rtCollapse').title);
+  $('rtCollapse').onclick = () => collapse(!$('routinePanel').classList.contains('collapsed'));
+  $('hrStart').onclick = () => {
+    show(true);
+    const d = today();
+    if (!started(d)) startRoutine();
+    else if (!finished(d) && !d.running) setRunning(true);
   };
   $('pxRoutine').addEventListener('click', entryClick);
   $('pgRoutine').addEventListener('click', entryClick);

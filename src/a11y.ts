@@ -30,7 +30,7 @@ function dialogChanged(modal: HTMLElement) {
   if (!modal.hidden) {
     returnFocus.set(modal, document.activeElement as HTMLElement | null);
     // Focus the first control after the close button so keyboard users land on content.
-    const items = [...modal.querySelectorAll<HTMLElement>(FOCUSABLE)];
+    const items = [...modal.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.offsetParent !== null);
     (items[1] ?? items[0])?.focus({ preventScroll: true });
   } else if (returnFocus.has(modal)) {
     returnFocus.get(modal)?.focus?.({ preventScroll: true });

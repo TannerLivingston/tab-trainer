@@ -1,4 +1,4 @@
-// The Practice dialog: pick an exercise type and its settings, and the app writes it as a song and
+// The Exercises page: pick an exercise type and its settings, and the app writes it as a song and
 // opens it like any file. Each type's fields come from its definition (src/practice), so a new
 // exercise type shows up here without changes.
 import { EXERCISE_TYPES, type ExerciseType, exerciseType, type Field, makeExercise, parseExerciseId, type Settings } from '../practice';
@@ -9,13 +9,47 @@ import { voicingOptions } from '../practice/voicings';
 import { keyName } from '../scales';
 import { toast } from '../toast';
 import { audition, chordCard, restoreFocus, strum } from './chordCards';
-import { $, api, closePopups, persistPrefs, prefs, segmented, segmentedMark } from './ctx';
+import { $, api, closePopups, escapeHtml, ICONS, persistPrefs, prefs, segmented, segmentedMark } from './ctx';
 import { renderChanges, stopChanges } from './changes';
 import { loadScore } from './library';
 import { startGameWhenReady } from './mic';
 import { renderRoutineEntries } from './routine';
 
 let current: { type: ExerciseType; settings: Settings } = { type: EXERCISE_TYPES[0], settings: { ...EXERCISE_TYPES[0].defaults } };
+
+/** The list beside the settings: a picture and a line about each exercise. */
+const ABOUT: Record<string, { icon: string; text: string }> = {
+  progression: { icon: ICONS.grid, text: 'Strum any progression over a band' },
+  changes: { icon: ICONS.clock, text: 'Switch between two chords' },
+  scales: { icon: ICONS.bars, text: 'One scale, one position, up to speed' },
+  licks: { icon: ICONS.note, text: 'Short phrases in any key and box' },
+  callResponse: { icon: ICONS.mic, text: 'Hear a phrase, play it back' },
+  targets: { icon: ICONS.target, text: 'Land on a chord tone at each change' },
+};
+
+/** Another exercise was picked, with its usual settings. */
+function setType(id: string) {
+  const type = exerciseType(id)!;
+  if (type === current.type) return;
+  current = { type, settings: { ...type.defaults } };
+  render();
+}
+
+function renderTypes() {
+  const host = $('pxTypes');
+  if (!host.childElementCount)
+    for (const t of EXERCISE_TYPES) {
+      const li = document.createElement('li');
+      li.innerHTML = `<button type="button" class="lib-item menu-item" data-type="${t.id}"><span class="tile">${ABOUT[t.id]?.icon ?? ICONS.note}</span><span class="mi-text"><span class="mi-name">${escapeHtml(t.label)}</span><span class="mi-sub">${escapeHtml(ABOUT[t.id]?.text ?? '')}</span></span></button>`;
+      li.querySelector('button')!.onclick = () => setType(t.id);
+      host.append(li);
+    }
+  for (const b of host.querySelectorAll<HTMLElement>('button')) {
+    const on = b.dataset.type === current.type.id;
+    b.classList.toggle('current', on);
+    b.setAttribute('aria-pressed', String(on));
+  }
+}
 
 /** Settings you were editing when the dialog closed, kept while the same song stays open. */
 let draft: { score: unknown; value: typeof current } | null = null;
@@ -81,7 +115,7 @@ function control(field: Field<Settings>): HTMLElement {
   // Text updates as you type; selects and numbers when they change.
   input.addEventListener(field.kind === 'text' ? 'input' : 'change', update);
   const wrap = document.createElement('div');
-  wrap.className = `px-field${field.kind === 'text' ? ' px-wide' : ''}`;
+  wrap.className = 'px-field';
   const label = document.createElement('label');
   label.htmlFor = id;
   label.textContent = field.label;
@@ -137,7 +171,9 @@ function render() {
   const { type } = current;
   const host = $('pxFields');
   host.replaceChildren();
-  // With more than one exercise type, the first choice is which one.
+  renderTypes();
+  $('pxForm').dataset.type = type.id;
+  // Without room for the list beside the settings, the first of them is which exercise.
   if (EXERCISE_TYPES.length > 1) {
     const typeField: Field<Settings> = {
       id: 'type',
@@ -148,12 +184,8 @@ function render() {
       set: (s) => s,
     };
     const el = control(typeField);
-    el.querySelector('select')!.onchange = (e) => {
-      const t = exerciseType((e.target as HTMLSelectElement).value)!;
-      current = { type: t, settings: { ...t.defaults } };
-      render();
-    };
-    el.classList.add('px-wide');
+    el.querySelector('select')!.onchange = (e) => setType((e.target as HTMLSelectElement).value);
+    el.classList.add('px-wide', 'px-type');
     host.append(el);
   }
   for (const f of type.fields) host.append(control(f));

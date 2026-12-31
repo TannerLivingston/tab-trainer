@@ -6,6 +6,7 @@ import type { DrawerPanel, Prefs } from '../storage';
 import { type Tone } from '../tone';
 import { $, activeTone, api, app, applyTheme, hasStudioBank, isLight, isPlaying, persistPrefs, prefs, segmented, segmentedMark, setPlaying, SP, viewport } from './ctx';
 import { setWait, waitOn } from './mic';
+import { renderLibrary } from './library';
 import { fretboard, overview } from './parts';
 import { loadSoundBank } from './song';
 
@@ -63,6 +64,12 @@ function applyAppTheme() {
   api.render();
 }
 
+/** Off: every string in the text colour (see data-strings in style.css). */
+function applyStringColors() {
+  document.documentElement.dataset.strings = prefs.stringColors ? 'on' : 'off';
+  requestAnimationFrame(() => overview.draw());
+}
+
 export function applyToneChoice() {
   const t = activeTone();
   // Swapping sound banks mid-note cuts the audio; stop cleanly first.
@@ -95,27 +102,37 @@ const showZoom = () => document.querySelectorAll('.zoom-label').forEach((el) => 
 /** Up to this width the panel lies over the sheet instead of beside it. */
 const DRAWER_QUERY = window.matchMedia('(max-width: 1240px)');
 
-let drawer: Prefs['drawer'] = 'none';
+/** Songs opens in the same place as the other panels, but isn't somewhere to stay: it's never remembered. */
+type Panel = Prefs['drawer'] | 'songs';
+
+let drawer: Panel = 'none';
 let lastPanel: DrawerPanel = prefs.drawer === 'none' ? 'tracks' : prefs.drawer;
 
 /** Open a panel beside the sheet (or close it). Remembered, except where it covers the sheet. */
-export function setDrawer(panel: Prefs['drawer']) {
+export function setDrawer(panel: Panel, remember = true) {
   drawer = panel;
   app.classList.toggle('sidebar-open', panel !== 'none');
+  app.classList.toggle('songs-open', panel === 'songs');
   if (panel !== 'none') {
-    lastPanel = panel;
+    if (panel !== 'songs') lastPanel = panel;
     for (const el of $('sidebar').querySelectorAll<HTMLElement>('[data-panel]')) el.classList.toggle('current', el.dataset.panel === panel);
-    segmentedMark('drawerTabs', panel);
+    $('drawerTitle').textContent = panel === 'songs' ? 'Songs' : 'Tracks and practice';
     $('sidebar').scrollTop = 0;
   }
   for (const b of document.querySelectorAll<HTMLElement>('.rail-btn[data-panel]')) {
     b.classList.toggle('active', b.dataset.panel === panel);
     b.setAttribute('aria-expanded', String(b.dataset.panel === panel));
   }
-  $('drawerBtn').setAttribute('aria-expanded', String(panel !== 'none'));
-  if (DRAWER_QUERY.matches || prefs.drawer === panel) return;
+  $('drawerBtn').setAttribute('aria-expanded', String(panel !== 'none' && panel !== 'songs'));
+  if (panel === 'songs') return void renderLibrary();
+  if (!remember || DRAWER_QUERY.matches || prefs.drawer === panel) return;
   prefs.drawer = panel;
   persistPrefs();
+}
+
+/** Songs is done with (something was picked, or Escape): back to the panel that was there before. */
+export function leaveSongs() {
+  if (drawer === 'songs') setDrawer(DRAWER_QUERY.matches ? 'none' : prefs.drawer);
 }
 
 export const toggleDrawer = () => setDrawer(drawer === 'none' ? lastPanel : 'none');
@@ -125,6 +142,8 @@ export const drawerCovers = () => drawer !== 'none' && DRAWER_QUERY.matches;
 
 export function init() {
   $('fretBtn').onclick = toggleFretboard;
+
+  $('fbClose').onclick = toggleFretboard;
 
   $('overviewBtn').onclick = toggleOverview;
 
@@ -205,6 +224,16 @@ export function init() {
     toast(prefs.follow ? 'Sheet follows playback' : 'Sheet stays put: scroll freely while it plays');
   };
 
+  $<HTMLInputElement>('stringColorsToggle').checked = prefs.stringColors;
+
+  $<HTMLInputElement>('stringColorsToggle').onchange = (e) => {
+    prefs.stringColors = (e.target as HTMLInputElement).checked;
+    persistPrefs();
+    applyStringColors();
+  };
+
+  applyStringColors();
+
   $<HTMLInputElement>('leftyToggle').checked = prefs.lefty;
 
   $<HTMLInputElement>('leftyToggle').onchange = (e) => {
@@ -262,16 +291,21 @@ export function init() {
 
   const panelButtons = document.querySelectorAll<HTMLElement>('.rail-btn[data-panel]');
 
-  for (const b of panelButtons) b.onclick = () => setDrawer(drawer === b.dataset.panel ? 'none' : (b.dataset.panel as DrawerPanel));
-
-  segmented('drawerTabs', lastPanel, (v) => setDrawer(v as DrawerPanel));
+  for (const b of panelButtons)
+    b.onclick = () => {
+      if (b.dataset.panel === 'songs' && drawer === 'songs') return leaveSongs();
+      setDrawer(drawer === b.dataset.panel ? 'none' : (b.dataset.panel as DrawerPanel));
+    };
 
   $('drawerBtn').onclick = toggleDrawer;
 
   $('drawerClose').onclick = () => {
-    setDrawer('none');
-    // Back to the button that opens it, for the keyboard. Phones have one for all three panels.
-    [$('drawerBtn'), ...panelButtons].find((b) => b.offsetParent && (b.id === 'drawerBtn' || b.dataset.panel === lastPanel))?.focus({ preventScroll: true });
+    const was = drawer;
+    if (was === 'songs') leaveSongs();
+    else setDrawer('none');
+    // Back to the button that opens it, for the keyboard. Phones have one for the other three panels.
+    const openers = was === 'songs' ? [$('libraryBtn')] : [$('drawerBtn'), ...panelButtons];
+    openers.find((b) => b.offsetParent && (b.id === 'drawerBtn' || b.dataset.panel === was))?.focus({ preventScroll: true });
   };
 
   setDrawer(DRAWER_QUERY.matches ? 'none' : prefs.drawer);

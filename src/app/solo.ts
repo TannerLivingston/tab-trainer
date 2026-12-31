@@ -9,6 +9,7 @@ import { PracticeLog } from '../practiceLog';
 import { STANDARD_TUNING } from '../scaleControls';
 import { type ScaleChoice } from '../scales';
 import { type HeatSpot, pct, reviewSolo, type SoloContext, SoloRecorder, type SoloSummary, summarize } from '../solo';
+import { stringColor } from '../strings';
 import { toast } from '../toast';
 import { noteName, tuningInfo } from '../tuning';
 import { $, api, closePopups, escapeHtml, isPlaying, setPlaying, state } from './ctx';
@@ -72,7 +73,7 @@ function renderButton() {
 export async function startSolo() {
   if (recorder) return;
   if (!api.score) {
-    toast('Open a song or a backing track first (Songs → Exercises…), then record a solo over it.', { ms: 5000 });
+    toast('Open a song or a backing track first (Songs, then Exercises), then record a solo over it.', { ms: 5000 });
     return;
   }
   if (drillOn()) await setDrill(false);
@@ -134,30 +135,30 @@ function showReviews(reviews: SoloSummary[], index = 0) {
   closePopups();
   shown = reviews;
   const r = reviews[index];
-  $('soloSub').textContent = api.score ? `· ${api.score.title || state.fileName}` : '';
+  $('soloSub').textContent = api.score ? api.score.title || state.fileName : '';
   const when = (at: number) => new Date(at).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' });
   const takes =
     reviews.length > 1
-      ? `<label class="solo-take">Take <select class="select" id="soloTake">${reviews
-          .map((t, i) => `<option value="${i}"${i === index ? ' selected' : ''}>${escapeHtml(when(t.at))}${i === 0 ? ' (latest)' : ''} · ${t.notes} notes</option>`)
-          .join('')}</select></label>`
+      ? `<select class="select" id="soloTake" aria-label="Take">${reviews
+          .map((t, i) => `<option value="${i}"${i === index ? ' selected' : ''}>${escapeHtml(when(t.at))}${i === 0 ? ' (latest)' : ''}, ${t.notes} notes</option>`)
+          .join('')}</select>`
       : '';
   const share = (a: number, b: number) => (b ? `${pct(a, b)}%` : '–');
   const tiles = [
     ['Notes', String(r.notes), ''],
     [r.scale ? `In ${r.scale}` : 'In the scale', r.scale ? share(r.inScale, r.notes) : '–', r.scale ? `${r.inScale} of ${r.notes}` : 'no scale picked'],
     ['Chord tones on strong beats', share(r.strongTones, r.strong), r.strong ? `${r.strongTones} of ${r.strong} on beats 1 and 3` : 'no chords here'],
-    ['Never played', r.scale ? (r.unused.length ? r.unused.join(' · ') : 'none') : '–', r.unused.length ? 'scale notes you skipped' : r.scale ? 'every scale note' : ''],
+    ['Never played', r.scale ? (r.unused.length ? r.unused.join(', ') : 'none') : '–', r.unused.length ? 'scale notes you skipped' : r.scale ? 'every scale note' : ''],
   ];
-  $('soloBody').innerHTML = `${takes}
-    <div class="pg-tiles solo-tiles" id="soloStats">${tiles
+  $('soloTakes').innerHTML = takes;
+  $('soloBody').innerHTML = `<div class="pg-tiles solo-tiles" id="soloStats">${tiles
       .map(([k, v, sub], i) => `<div class="pg-tile" data-stat="${['notes', 'inScale', 'strong', 'unused'][i]}"><span>${escapeHtml(k)}</span><b>${escapeHtml(v)}</b>${sub ? `<small>${escapeHtml(sub)}</small>` : ''}</div>`)
       .join('')}</div>
-    ${r.observations.length ? `<ul class="solo-obs" id="soloObs">${r.observations.map((o) => `<li>${escapeHtml(o)}</li>`).join('')}</ul>` : ''}
-    <figure class="solo-heat">${heatmap(r.heat, tuning())}<figcaption>Where you played${
+    ${r.observations.length ? `<section class="pg-card"><h3>What stood out</h3><ul class="solo-obs" id="soloObs">${r.observations.map((o) => `<li>${escapeHtml(o)}</li>`).join('')}</ul></section>` : ''}
+    <figure class="solo-heat pg-card"><div class="sh-head"><h3>Where you played</h3><span>Bigger means more often</span></div>${heatmap(r.heat, tuning())}<figcaption>${
       r.exact
-        ? ': strings and frets from your MIDI guitar.'
-        : '. <b>Positions are estimated:</b> the mic hears pitches, not strings, so each note is placed where it fits best with the notes around it (a MIDI guitar that sends each string on its own channel gives exact positions).'
+        ? 'Strings and frets from your MIDI guitar.'
+        : 'Positions are estimated: the mic hears pitches, not strings, so each note goes where it fits best with the notes around it. A MIDI guitar that sends each string on its own channel gives exact ones.'
     }</figcaption></figure>`;
   const sel = document.getElementById('soloTake') as HTMLSelectElement | null;
   if (sel) sel.onchange = () => showReviews(shown, Number(sel.value));
@@ -174,8 +175,8 @@ export function setSoloModal(open: boolean) {
   if (kept.length) showReviews(kept);
 }
 
-const SVG_W = 44;
-/** A small neck with a dot on each spot played, bigger and stronger the more it was played. */
+const SVG_W = 60;
+/** A small neck with a dot on each spot played in its string's colour, bigger the more it was played. */
 function heatmap(heat: HeatSpot[], strings: number[]) {
   const n = strings.length;
   const frets = heat.map((h) => h.fret);
@@ -186,34 +187,29 @@ function heatmap(heat: HeatSpot[], strings: number[]) {
     lo = Math.max(0, hi - 6);
   }
   const left = 34;
-  const top = 12;
-  const gap = 18;
+  const top = 16;
+  const gap = 25;
   const width = left + (hi - lo + 1) * SVG_W + 8;
-  const height = top * 2 + gap * (n - 1) + 16;
+  const height = top * 2 + gap * (n - 1) + 14;
   const x = (f: number) => left + (f - lo + 0.5) * SVG_W;
   const y = (s: number) => top + s * gap;
+  const color = (s: number) => stringColor(s, strings);
   const max = Math.max(1, ...heat.map((h) => h.count));
   const parts: string[] = [];
   for (let f = lo; f <= hi + 1; f++) {
     const fx = left + (f - lo) * SVG_W;
     parts.push(`<line class="sh-fret${f === 0 ? ' sh-nut' : ''}" x1="${fx}" x2="${fx}" y1="${top - 6}" y2="${y(n - 1) + 6}"/>`);
   }
-  for (let f = lo; f <= hi; f++) if (f && [3, 5, 7, 9, 12, 15, 17, 19, 21].includes(f)) parts.push(`<text class="sh-num" x="${x(f)}" y="${y(n - 1) + 20}">${f}</text>`);
+  for (let f = lo; f <= hi; f++) if (f) parts.push(`<text class="sh-num" x="${x(f)}" y="${y(n - 1) + 26}">${f}</text>`);
   for (let s = 0; s < n; s++) {
-    parts.push(`<line class="sh-string" x1="${left}" x2="${width - 8}" y1="${y(s)}" y2="${y(s)}"/>`);
-    parts.push(`<text class="sh-name" x="12" y="${y(s) + 4}">${escapeHtml(noteName(strings[s]).replace(/\d+$/, ''))}</text>`);
+    parts.push(`<line class="sh-string st-${color(s)}" x1="${left}" x2="${width - 8}" y1="${y(s)}" y2="${y(s)}"/>`);
+    parts.push(`<text class="sh-name st-${color(s)}" x="12" y="${y(s) + 4}">${escapeHtml(noteName(strings[s]).replace(/\d+$/, ''))}</text>`);
   }
-  // Halos first, so no glow covers a neighbouring dot.
-  const halos: string[] = [];
-  const dots: string[] = [];
   for (const h of heat) {
     if (h.string >= n || h.fret < lo || h.fret > hi) continue;
-    const w = h.count / max;
     const [cx, cy] = [x(h.fret), y(h.string)];
-    halos.push(`<circle class="sh-halo" style="opacity:${(0.12 + 0.4 * w).toFixed(2)}" cx="${cx}" cy="${cy}" r="${(8 + 6 * Math.sqrt(w)).toFixed(1)}"/>`);
-    dots.push(`<g class="sh-spot"><circle class="sh-dot" cx="${cx}" cy="${cy}" r="${(7 + 1.5 * w).toFixed(1)}"/><text x="${cx}" y="${cy + 3.3}">${h.count}</text></g>`);
+    parts.push(`<g class="sh-spot st-${color(h.string)}"><circle class="sh-dot" cx="${cx}" cy="${cy}" r="${(7.5 + 4.5 * Math.sqrt(h.count / max)).toFixed(1)}"/><text x="${cx}" y="${cy + 3.5}">${h.count}</text></g>`);
   }
-  parts.push(...halos, ...dots);
   const top3 = [...heat].sort((a, b) => b.count - a.count).slice(0, 3);
   const said = top3.map((h) => `string ${h.string + 1} fret ${h.fret} (${h.count})`).join(', ');
   const label = heat.length ? `Heatmap of where you played, frets ${Math.min(...frets)} to ${Math.max(...frets)}. Most played: ${said}.` : 'Heatmap: no positions.';

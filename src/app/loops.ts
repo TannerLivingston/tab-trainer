@@ -1,6 +1,7 @@
 // Loops: drag-to-loop, quick loops (1/2/4/8), resizing and moving them, saved loops.
 import { toast } from '../toast';
-import { $, api, type Beat, ICONS, isPlaying, setPlaying, state } from './ctx';
+import { PracticeLog } from '../practiceLog';
+import { $, api, type Beat, escapeHtml, ICONS, isPlaying, setPlaying, state } from './ctx';
 import { barNotes, overview, scaleControls } from './parts';
 import { updateRetabUi } from './retabUi';
 import { refreshSectionChips, sectionAt } from './sections';
@@ -61,6 +62,7 @@ function updateLoopUi() {
     state.loopPasses = 0;
     renderLoopPasses();
   }
+  markSavedLoop();
   updateScrubRange();
   overview.setLoop(state.loop);
   scaleControls.scopeMoved();
@@ -120,9 +122,11 @@ export function renderSavedLoops() {
     return;
   }
   state.savedLoops.forEach((l, i) => {
+    const best = PracticeLog.loopBest(state.songKey, l.start, l.end);
     const li = document.createElement('li');
     li.className = 'saved-loop';
-    li.innerHTML = `${ICONS.loop}<span class="sl-name"></span><span class="sl-bars">${l.start + 1}–${l.end + 1}</span><button class="icon-btn sl-del" title="Delete">${ICONS.close}</button>`;
+    li.innerHTML = `<button class="sl-open"><span class="sl-name"></span><span class="sl-bars">${l.start === l.end ? `Bar ${l.start + 1}` : `Bars ${l.start + 1}–${l.end + 1}`}</span>${best ? `<span class="sl-best" title="Fastest full pass">${best}%</span>` : ''}</button><button class="icon-btn sl-del" title="Delete" aria-label="Delete ${escapeHtml(l.name)}">${ICONS.close}</button>`;
+    li.dataset.bars = `${l.start}-${l.end}`;
     li.querySelector('.sl-name')!.textContent = l.name;
     li.onclick = (e) => {
       if ((e.target as HTMLElement).closest('.sl-del')) {
@@ -148,6 +152,16 @@ export function renderSavedLoops() {
     };
     host.append(li);
   });
+  markSavedLoop();
+}
+
+/** Fill in the saved loop that's looping now, if one is. */
+function markSavedLoop() {
+  const now = state.loop ? `${state.loop.start}-${state.loop.end}` : '';
+  for (const li of $('savedLoops').querySelectorAll<HTMLElement>('.saved-loop')) {
+    li.classList.toggle('current', li.dataset.bars === now);
+    li.querySelector('.sl-open')!.setAttribute('aria-pressed', String(li.dataset.bars === now));
+  }
 }
 
 export function saveCurrentLoop() {

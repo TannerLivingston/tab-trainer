@@ -46,7 +46,7 @@ export function renderRecording() {
     info.innerHTML = `<span class="empty-note">${state.original?.backing ? 'This file has its own recording. Load another to use yours instead.' : 'Play along with the real song: load an audio file, then tap to sync it to the tab.'}</span>`;
     return;
   }
-  info.innerHTML = `<div class="rec-name">${ICONS.note}<span></span></div><div class="rec-sync">${escapeHtml(describeSync(rec.sync))}</div><div class="rec-actions"><button class="link-btn" id="recSync">Sync…</button><button class="link-btn danger" id="recRemove">Remove</button></div>`;
+  info.innerHTML = `<div class="rec-name">${ICONS.note}<span></span></div><div class="rec-sync">${escapeHtml(describeSync(rec.sync))}</div><div class="rec-actions"><button class="link-btn" id="recSync">Sync</button><button class="link-btn danger" id="recRemove">Remove</button></div>`;
   info.querySelector('.rec-name span')!.textContent = rec.name;
   $('recSync').onclick = () => openSync();
   $('recRemove').onclick = () => {
@@ -97,7 +97,7 @@ function openSync() {
   if (!state.recording) return;
   closePopups();
   if (!state.useBackingTrack) setSource(true, true);
-  $('syncName').textContent = `· ${state.recording.name}`;
+  $('syncName').textContent = state.recording.name;
   $('syncStatus').textContent = `Sync: ${describeSync(state.recording.sync)}`;
   $('tapCount').textContent = '';
   if (!autoSyncing) $('autoSyncStatus').textContent = '';
@@ -157,7 +157,7 @@ function startTapping() {
   for (const b of document.querySelectorAll<HTMLButtonElement>('[data-skip]')) b.disabled = false;
   const tick = () => {
     if (!sync.tapping) return;
-    if (!sync.taps.length) $('tapCount').textContent = `${(tapClock() / 1000).toFixed(1)}s · tap on bar 1`;
+    if (!sync.taps.length) $('tapCount').textContent = `${(tapClock() / 1000).toFixed(1)}s, tap on bar 1`;
     sync.timer = requestAnimationFrame(tick);
   };
   tick();

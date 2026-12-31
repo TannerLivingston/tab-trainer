@@ -5,6 +5,7 @@ import { callResponseExercise, callRounds } from '../practice/callResponse';
 import { exerciseOf } from '../practice/score';
 import { $, api, escapeHtml } from './ctx';
 import { spellPc } from './fretboardAids';
+import { HEARD } from './mic';
 import { echoGame, practiceLog } from './parts';
 
 /** The open song is a call-and-response exercise: its settings, else null. */
@@ -58,11 +59,11 @@ export function renderEchoStatus() {
   if (!r) aim = 'Done: no more calls';
   else if (phase === 'answer') {
     const p = echoGame.progress();
-    aim = `<span class="wp-dot"></span>Your turn: echo it${p ? ` · <b>${p.matched}/${p.expected}</b>` : ''}`;
-  } else aim = `<span class="wp-mic"></span>Listen: <b>${escapeHtml(r.name)}</b>`;
+    aim = `Your turn: echo it${p ? `, <b>${p.matched}/${p.expected}</b>` : ''}`;
+  } else aim = `Listen: <b>${escapeHtml(r.name)}</b>`;
   const res = lastResult;
   const last = res
-    ? `<span class="wp-last ${res.score.ok ? 'hit' : 'miss'}">${res.score.ok ? '✓ echoed' : `✗ ${res.score.matched}/${res.score.expected} in order${res.score.wrong ? `, ${res.score.wrong} wrong` : ''}`}${res.heard.length ? ` · you played ${escapeHtml(names(res.heard))}` : ' · nothing heard'}</span>`
+    ? `<span class="wp-last ${res.score.ok ? 'hit' : 'miss'}">${res.score.ok ? '✓ echoed' : `✗ ${res.score.matched}/${res.score.expected} in order${res.score.wrong ? `, ${res.score.wrong} wrong` : ''}`}${res.heard.length ? `, you played ${escapeHtml(names(res.heard))}` : ', nothing heard'}</span>`
     : '';
-  pill.innerHTML = `${aim}<span class="wp-heard" title="What the microphone hears"><span class="wp-level"></span>hearing <i>–</i></span>${last}<span class="wp-stats"><b>${tl.echoed}</b> echoed · <b>${tl.missed}</b> missed${tl.streak > 1 ? ` · streak <b>${tl.streak}</b>` : ''}</span>`;
+  pill.innerHTML = `<span class="wp-aim">${aim}</span>${HEARD}${last}<span class="wp-stats"><b>${tl.echoed}</b> echoed, <b>${tl.missed}</b> missed${tl.streak > 1 ? `, streak <b>${tl.streak}</b>` : ''}</span>`;
 }

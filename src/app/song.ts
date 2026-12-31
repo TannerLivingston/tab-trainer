@@ -8,6 +8,7 @@ import { setTone, SOUND_BANKS, type Tone } from '../tone';
 import { tuningInfo } from '../tuning';
 import { $, activeTone, api, app, escapeHtml, fmtTime, prefs, type Score, segmentedMark, setLoading, state, stopPlayback, viewport } from './ctx';
 import { expectScale, setupFretboard } from './fretboardPanel';
+import { drillOn } from './drill';
 import { engraving } from './library';
 import { clearLoop, renderSavedLoops, setLoopBars, setLooping } from './loops';
 import { refreshTargets, setWait, waitWanted } from './mic';
@@ -21,6 +22,7 @@ import { buildSections } from './sections';
 import { colorScore } from './sheetColors';
 import { applyMixer, buildTrackList, setVisibleTracks } from './tracks';
 import { seekToBar } from './transport';
+import { setPanel } from './view';
 
 let freshScore = false;
 
@@ -205,9 +207,11 @@ export function init() {
     // the last song silences whatever uses its channel here. midiLoad puts this song's own back.
     api.player?.resetChannelStates();
     unpackTitle(score);
+    // The start screen shows the neck whatever the setting; a song goes by the setting again.
+    if (app.classList.contains('no-score') && !drillOn()) setPanel('show-fretboard', 'fretBtn', prefs.fretboard);
     app.classList.remove('no-score');
     $('songTitle').textContent = score.title || state.fileName.replace(/\.[^.]+$/, '');
-    $('songArtist').textContent = [score.artist, score.album].filter(Boolean).join(' — ') || score.subTitle || ' ';
+    $('songArtist').textContent = [score.artist, score.album].filter(Boolean).join(', ') || score.subTitle || ' ';
     document.title = `${score.title || state.fileName} · Tab Trainer`;
 
     freshScore = true;

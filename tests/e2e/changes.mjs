@@ -60,7 +60,7 @@ await page.goto('http://127.0.0.1:5180/');
 await page.click('#tipsClose').catch(() => {});
 await page.click('#emptySamples .practice-item');
 await page.waitForSelector('#practiceModal:not([hidden])');
-await page.selectOption('#pxFields select[data-field="type"]', 'changes');
+await page.click('#pxTypes [data-type=changes]');
 await page.waitForSelector('#pxChanges:not([hidden])');
 check((await page.locator('#cmPair .cm-card').count()) === 2, 'the dialog shows both chords as diagrams');
 check((await page.textContent('#cmTitle')).includes('G ↔ C'), `the default pair is I and IV in G: “${await page.textContent('#cmTitle')}”`);

@@ -2,9 +2,12 @@
 import { type BackupContents, makeBackup, readBackup, restoreBackup } from '../storage';
 import { toast } from '../toast';
 import { $, api, closePopups, persistPrefs, POPUPS, prefs, SCORE_INFO, THEMES } from './ctx';
-import { loadBytes, renderLibrary } from './library';
+import { setPractice } from './exercise';
+import { loadBytes } from './library';
 import { practiceLog } from './parts';
+import { setProgress } from './progress';
 import { persistSong } from './song';
+import { setSoloModal } from './solo';
 
 let installPrompt: (Event & { prompt(): Promise<void> }) | null = null;
 
@@ -67,12 +70,37 @@ export function init() {
       e.stopPropagation();
       closePopups(menu);
       $(menu).classList.toggle('open');
-      if (menu === 'libraryMenu') renderLibrary();
     });
     $(menu).addEventListener('click', (e) => e.stopPropagation());
   }
 
   document.addEventListener('click', () => closePopups());
+
+  // Closing a menu gives focus back to the button that opened it.
+  for (const b of document.querySelectorAll<HTMLElement>('.menu-close'))
+    b.onclick = () => {
+      closePopups();
+      $(b.dataset.opener!).focus({ preventScroll: true });
+    };
+
+  $('displayItem').onclick = () => {
+    closePopups();
+    $('displayMenu').classList.add('open');
+    $('displayMenu').querySelector<HTMLElement>('.menu-close')!.focus({ preventScroll: true });
+  };
+
+  // Exercises, Progress and the solo review are pages beside the rail: using the rail leaves them.
+  document.querySelector('.rail')!.addEventListener(
+    'click',
+    (e) => {
+      const b = (e.target as HTMLElement).closest('button');
+      if (!b) return;
+      if (b.id !== 'railExercises' && !$('practiceModal').hidden) setPractice(false);
+      if (b.id !== 'railProgress' && b.id !== 'goalRing' && !$('progressModal').hidden) setProgress(false);
+      if (!$('soloModal').hidden) setSoloModal(false);
+    },
+    true,
+  );
 
   $('printBtn').onclick = () => {
     closePopups();

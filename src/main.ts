@@ -9,7 +9,7 @@ import * as changes from './app/changes';
 import * as chordSheet from './app/chordSheet';
 import * as drill from './app/drill';
 import * as exercise from './app/exercise';
-import { setupFreeFretboard } from './app/fretboardPanel';
+import { setupFreeFretboard, showFreeFretboard } from './app/fretboardPanel';
 import * as fretboardAids from './app/fretboardAids';
 import * as keyboard from './app/keyboard';
 import * as library from './app/library';
@@ -48,6 +48,7 @@ if (wanted) {
 // ?practice=<exercise id> writes and opens a practice exercise ("progression" alone: the defaults).
 const practiceLink = params.get('practice');
 if (practiceLink !== null && !wanted) exercise.openExerciseId(practiceLink || 'progression');
+if (!wanted && practiceLink === null) showFreeFretboard();
 if (params.get('fretboard') === '1' && !prefs.fretboard) view.toggleFretboard();
 if (params.get('chords') === '1' && !prefs.chords) chordSheet.toggleChords();
 

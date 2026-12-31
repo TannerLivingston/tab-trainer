@@ -31,7 +31,7 @@ await page.click('#libraryBtn');
 await page.click('#libraryMenu .practice-item');
 await page.waitForSelector('#practiceModal:not([hidden])');
 const entry = await page.textContent('#pxRoutine');
-check(/Today's routine in [A-G][♭♯]? (major|minor) · 4 steps, 20 min/.test(entry), `the Exercises dialog offers it: “${entry.trim()}”`);
+check(/Today's routine in [A-G][♭♯]? (major|minor), 4 steps, 20 min/.test(entry), `the Exercises dialog offers it: “${entry.trim()}”`);
 await page.waitForTimeout(400); // the dialog's fade-in
 const dv = await axe('#practiceModal');
 check(dv.length === 0, `axe-core: ${dv.length ? dv.join(', ') : 'no violations'} in the Exercises dialog with the routine line`);

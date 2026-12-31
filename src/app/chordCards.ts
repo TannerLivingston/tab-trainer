@@ -19,8 +19,8 @@ export interface CardSpec {
   title: string;
   /** Extra class on the card ("cm-card"). */
   className?: string;
-  /** The chord sheet's layout: name, then numeral, and how often it's used in the corner. */
-  sheet?: { count: string };
+  /** Open strings, highest first, for the strings' colours (a guitar's unless given). */
+  tuning?: number[];
   /** The alternatives to step through, and what to do with the one stepped to. Without, no browser. */
   browse?: {
     options: Voicing[];
@@ -62,9 +62,8 @@ export function chordCard(spec: CardSpec): HTMLElement {
   play.type = 'button';
   play.className = 'chord-play';
   play.title = spec.title;
-  const numeral = spec.numeral !== undefined || spec.sheet ? `<span class="chord-numeral">${escapeHtml(spec.numeral ?? '')}</span>` : '';
-  const name = `<span class="chord-name${spec.name ? '' : ' unknown'}">${escapeHtml(spec.name || '?')}</span>`;
-  play.innerHTML = spec.sheet ? `${name}${numeral}<span class="chord-count">${escapeHtml(spec.sheet.count)}</span>` : numeral + name;
+  const numeral = spec.numeral !== undefined ? `<span class="chord-numeral">${escapeHtml(spec.numeral)}</span> ` : '';
+  play.innerHTML = `<span class="chord-head">${numeral}<span class="chord-name${spec.name ? '' : ' unknown'}">${escapeHtml(spec.name || '?')}</span></span>`;
   play.append(chordDiagram(spec));
   play.onclick = spec.onPlay;
   card.append(play);

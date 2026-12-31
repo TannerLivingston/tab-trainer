@@ -45,13 +45,10 @@
             <svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></svg>
             <span>Exercises</span>
           </button>
-          <div class="dropdown library">
-            <button class="rail-btn" id="libraryBtn" title="Songs">
-              <svg viewBox="0 0 24 24"><path d="M4 5h6l2 2h8v12H4z" /></svg>
-              <span>Songs</span>
-            </button>
-            <div class="menu" id="libraryMenu"></div>
-          </div>
+          <button class="rail-btn" id="libraryBtn" title="Songs" data-panel="songs" aria-expanded="false" aria-controls="sidebar">
+            <svg viewBox="0 0 24 24"><path d="M4 5h6l2 2h8v12H4z" /></svg>
+            <span>Songs</span>
+          </button>
           <button class="rail-btn" id="openBtn" title="Open file">
             <svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M5 20h14" /></svg>
             <span>Open file</span>
@@ -61,18 +58,20 @@
               <svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="2" class="fill" /><circle cx="12" cy="12" r="2" class="fill" /><circle cx="19" cy="12" r="2" class="fill" /></svg>
               <span>More</span>
             </button>
-            <div class="menu more-menu" id="moreMenu">
+            <div class="menu more-menu" id="moreMenu" role="group" aria-labelledby="moreTitle">
+              <div class="menu-head"><h2 id="moreTitle">More</h2><button class="icon-btn menu-close" data-opener="moreBtn" title="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg></button></div>
+              <button class="menu-item" id="displayItem"><svg viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" /><circle cx="16" cy="6" r="2" /><circle cx="10" cy="12" r="2" /><circle cx="18" cy="18" r="2" /></svg>Display options</button>
               <button class="menu-item" id="installBtn" hidden><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="3" /><path d="M12 8v7M9 12l3 3 3-3" /></svg>Install app (works offline)</button>
-              <button class="menu-item" id="printBtn"><svg viewBox="0 0 24 24"><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z" /></svg>Print / save as PDF</button>
+              <button class="menu-item" id="printBtn"><svg viewBox="0 0 24 24"><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z" /></svg>Print or save as PDF</button>
               <button class="menu-item" id="midiBtn"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg>Export MIDI</button>
               <button class="menu-item" id="tunerMenuBtn"><svg viewBox="0 0 24 24"><path d="M4 16a8 8 0 1 1 16 0" /><path d="M12 16l4-6" /></svg>Tuner <kbd>U</kbd></button>
               <button class="menu-item" id="soundCheckBtn"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z" /><path d="M16 9.5a3.5 3.5 0 0 1 0 5M18.5 7a7 7 0 0 1 0 10" /></svg>Sound check</button>
               <button class="menu-item" id="progressMenuBtn"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>Practice progress <kbd>P</kbd></button>
               <button class="menu-item" id="backupBtn"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 19h16" /></svg>Back up practice data</button>
-              <button class="menu-item" id="restoreBtn"><svg viewBox="0 0 24 24"><path d="M12 21V9M7 14l5-5 5 5M4 5h16" /></svg>Restore from backup…</button>
+              <button class="menu-item" id="restoreBtn"><svg viewBox="0 0 24 24"><path d="M12 21V9M7 14l5-5 5 5M4 5h16" /></svg>Restore from backup</button>
               <input type="file" id="restoreInput" accept=".json,application/json" hidden />
               <button class="menu-item" id="helpBtn"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2" /><path d="M6 10h0M10 10h0M14 10h0M18 10h0M7 14h10" /></svg>Keyboard shortcuts <kbd>?</kbd></button>
-              <button class="menu-item" id="aboutBtn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.5" /></svg>About &amp; credits</button>
+              <button class="menu-item" id="aboutBtn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.5" /></svg>About and credits</button>
             </div>
           </div>
           <input type="file" id="fileInput" accept=".gp,.gpx,.gp3,.gp4,.gp5,.gp7,.gp8,.xml,.musicxml,.mxl" hidden />
@@ -81,8 +80,8 @@
 
       <header class="topbar">
         <div class="song-head">
-          <h1 class="song-title" id="songTitle">No song loaded</h1>
-          <div class="song-artist" id="songArtist">Open a Guitar Pro file to start practicing</div>
+          <h1 class="song-title" id="songTitle">Tab Trainer</h1>
+          <div class="song-artist" id="songArtist"></div>
         </div>
         <div class="top-actions">
           <div class="segmented" id="viewMode" title="Notation">
@@ -106,96 +105,98 @@
             <button class="icon-btn" id="displayBtn" title="Display options">
               <svg viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" /><circle cx="16" cy="6" r="2" /><circle cx="10" cy="12" r="2" /><circle cx="18" cy="18" r="2" /></svg>
             </button>
-            <div class="menu display-menu" id="displayMenu">
-              <div class="phone-only">
-                <div class="menu-label">Notation</div>
-                <div class="menu-row">
-                  <div class="segmented small wide" id="viewModeM">
-                    <button data-value="default">Score + Tab</button><button data-value="tab">Tab</button><button data-value="score">Score</button>
-                  </div>
-                </div>
-                <div class="menu-row">
-                  <div class="segmented small wide" id="layoutModeM">
-                    <button data-value="page">Page</button><button data-value="horizontal">One line</button>
-                  </div>
-                  <div class="zoom">
-                    <button class="icon-btn" id="zoomOutM" title="Zoom out"><svg viewBox="0 0 24 24"><path d="M6 12h12" /></svg></button>
-                    <span class="zoom-label">100%</span>
-                    <button class="icon-btn" id="zoomInM" title="Zoom in"><svg viewBox="0 0 24 24"><path d="M6 12h12M12 6v12" /></svg></button>
-                  </div>
-                </div>
-              </div>
-              <div class="menu-label">Interface</div>
-              <div class="menu-row">
-                <div class="segmented small wide" id="appTheme">
-                  <button data-value="auto" title="Follow your device's light/dark setting">Auto</button>
-                  <button data-value="dark">Dark</button>
-                  <button data-value="light">Light</button>
-                </div>
-              </div>
-              <div class="menu-label">Sheet</div>
-              <div class="swatches" id="themeSwatches">
-                <button data-value="match" class="sw-match" title="Follows the light or dark interface"><i></i>Match</button>
-                <button data-value="paper" class="sw-paper"><i></i>Paper</button>
-                <button data-value="sepia" class="sw-sepia"><i></i>Sepia</button>
-                <button data-value="night" class="sw-night"><i></i>Night</button>
-              </div>
-              <label class="menu-row switch-row"><span>Follow playback (auto-scroll)</span><input type="checkbox" id="followToggle" /><i class="switch"></i></label>
-              <div class="menu-label">Playback tone</div>
-              <div class="menu-row">
-                <div class="segmented small wide" id="toneMode">
-                  <button data-value="studio" title="Sampled guitars, bass and drums with room reverb (T)">Studio</button>
-                  <button data-value="basic" title="Dry General MIDI sound for clean, analytic listening (T)">Basic MIDI</button>
-                </div>
-              </div>
-              <div class="menu-label">Fretboard</div>
-              <div class="menu-row">
-                <span>Labels</span>
-                <div class="segmented small" id="fbLabels">
-                  <button data-value="notes" class="active">Notes</button>
-                  <button data-value="frets">Frets</button>
-                  <button data-value="intervals" title="Scale degrees (R, ♭3, 5…) when a scale is shown">Intervals</button>
-                </div>
-              </div>
-              <label class="menu-row switch-row"><span>Left-handed</span><input type="checkbox" id="leftyToggle" /><i class="switch"></i></label>
-              <div class="menu-label">Wait mode</div>
-              <div class="menu-row">
-                <span>Listen with</span>
-                <div class="segmented small" id="waitInput">
-                  <button data-value="mic">Mic</button>
-                  <button data-value="midi" title="A MIDI guitar or pickup, or any MIDI instrument (Chrome, Edge, Firefox)">MIDI</button>
-                </div>
-              </div>
-              <div class="menu-row">
-                <span>Wait for</span>
-                <div class="segmented small nowrap" id="waitFor">
-                  <button data-value="notes" title="Each note of the tab: playback waits until you play it">Notes</button>
-                  <button data-value="tones" title="Target-note game: land on a chord tone on beat 1 of each chord; playback keeps going">Chord tones</button>
-                  <button data-value="thirds" title="Target-note game, harder: land on each chord's 3rd on beat 1; playback keeps going">3rds</button>
-                </div>
-              </div>
-              <div class="menu-row">
-                <span>Chords</span>
-                <div class="segmented small" id="waitChords">
-                  <button data-value="full" title="Wait until every note of the chord is heard">Whole chord</button>
-                  <button data-value="any" title="Any one note of the chord counts">Any note</button>
-                </div>
-              </div>
-              <div class="menu-label">Foot pedal</div>
-              <div class="pedal-row">
-                <span>Left</span>
-                <button class="kbd-btn" data-pedal="left" title="Click, then press the pedal to teach it"></button>
-                <select class="select" data-pedal-action="left"></select>
-              </div>
-              <div class="pedal-row">
-                <span>Right</span>
-                <button class="kbd-btn" data-pedal="right" title="Click, then press the pedal to teach it"></button>
-                <select class="select" data-pedal-action="right"></select>
-              </div>
-            </div>
           </div>
         </div>
       </header>
+
+      <div class="menu display-menu" id="displayMenu" role="group" aria-labelledby="displayTitle">
+          <div class="menu-head"><h2 id="displayTitle">Display</h2><button class="icon-btn menu-close" data-opener="displayBtn" title="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg></button></div>
+          <div class="phone-only">
+            <div class="menu-label">Notation</div>
+            <div class="menu-row">
+              <div class="segmented small wide" id="viewModeM">
+                <button data-value="default">Score + Tab</button><button data-value="tab">Tab</button><button data-value="score">Score</button>
+              </div>
+            </div>
+            <div class="menu-row">
+              <div class="segmented small wide" id="layoutModeM">
+                <button data-value="page">Page</button><button data-value="horizontal">One line</button>
+              </div>
+            </div>
+            <div class="menu-row zoom-row"><span>Zoom</span><div class="zoom">
+                <button class="icon-btn" id="zoomOutM" title="Zoom out"><svg viewBox="0 0 24 24"><path d="M6 12h12" /></svg></button>
+                <span class="zoom-label">100%</span>
+                <button class="icon-btn" id="zoomInM" title="Zoom in"><svg viewBox="0 0 24 24"><path d="M6 12h12M12 6v12" /></svg></button>
+              </div></div>
+          </div>
+          <div class="menu-label">Interface</div>
+          <div class="menu-row">
+            <div class="segmented small wide" id="appTheme">
+              <button data-value="auto" title="Follow your device's light/dark setting">Auto</button>
+              <button data-value="dark">Dark</button>
+              <button data-value="light">Light</button>
+            </div>
+          </div>
+          <div class="menu-label">Sheet</div>
+          <div class="swatches" id="themeSwatches">
+            <button data-value="match" class="sw-match" title="Follows the light or dark interface"><i></i>Match</button>
+            <button data-value="paper" class="sw-paper"><i></i>Paper</button>
+            <button data-value="sepia" class="sw-sepia"><i></i>Sepia</button>
+            <button data-value="night" class="sw-night"><i></i>Night</button>
+          </div>
+          <label class="menu-row switch-row"><span>String colours<small>On the tab, the neck and chords</small></span><input type="checkbox" id="stringColorsToggle" /><i class="switch"></i></label>
+          <label class="menu-row switch-row"><span>Follow playback<small>The sheet scrolls along</small></span><input type="checkbox" id="followToggle" /><i class="switch"></i></label>
+          <div class="menu-label">Playback tone</div>
+          <div class="menu-row">
+            <div class="segmented small wide" id="toneMode">
+              <button data-value="studio" title="Sampled guitars, bass and drums with room reverb (T)">Studio</button>
+              <button data-value="basic" title="Dry General MIDI sound for clean, analytic listening (T)">Basic MIDI</button>
+            </div>
+          </div>
+          <div class="menu-label">Fretboard</div>
+          <div class="menu-row">
+            <div class="segmented small wide" id="fbLabels" role="group" aria-label="Labels on the fretboard">
+              <button data-value="notes" class="active">Notes</button>
+              <button data-value="frets">Frets</button>
+              <button data-value="intervals" title="Scale degrees (R, ♭3, 5…) when a scale is shown">Intervals</button>
+            </div>
+          </div>
+          <label class="menu-row switch-row"><span>Left-handed</span><input type="checkbox" id="leftyToggle" /><i class="switch"></i></label>
+          <div class="menu-label">Wait mode</div>
+          <div class="menu-row">
+            <span>Listen with</span>
+            <div class="segmented small" id="waitInput">
+              <button data-value="mic">Mic</button>
+              <button data-value="midi" title="A MIDI guitar or pickup, or any MIDI instrument (Chrome, Edge, Firefox)">MIDI</button>
+            </div>
+          </div>
+          <div class="menu-row stacked">
+            <span class="menu-sub">Wait for</span>
+            <div class="segmented small wide nowrap" id="waitFor">
+              <button data-value="notes" title="Each note of the tab: playback waits until you play it">Notes</button>
+              <button data-value="tones" title="Target-note game: land on a chord tone on beat 1 of each chord; playback keeps going">Chord tones</button>
+              <button data-value="thirds" title="Target-note game, harder: land on each chord's 3rd on beat 1; playback keeps going">3rds</button>
+            </div>
+          </div>
+          <div class="menu-row stacked">
+            <span class="menu-sub">Chords count when you play</span>
+            <div class="segmented small wide" id="waitChords">
+              <button data-value="full" title="Wait until every note of the chord is heard">Whole chord</button>
+              <button data-value="any" title="Any one note of the chord counts">Any note</button>
+            </div>
+          </div>
+          <div class="menu-label">Foot pedal</div>
+          <div class="pedal-row">
+            <span>Left</span>
+            <button class="kbd-btn" data-pedal="left" title="Click, then press the pedal to teach it"></button>
+            <select class="select" data-pedal-action="left"></select>
+          </div>
+          <div class="pedal-row">
+            <span>Right</span>
+            <button class="kbd-btn" data-pedal="right" title="Click, then press the pedal to teach it"></button>
+            <select class="select" data-pedal-action="right"></select>
+          </div>
+        </div>
 
       <section class="maprow" id="maprow" aria-label="Song map">
         <span class="time" id="timeCur">0:00</span>
@@ -221,20 +222,22 @@
 
       <aside class="sidebar" id="sidebar" aria-label="Tracks and practice tools">
         <div class="drawer-bar">
-          <div class="segmented wide" id="drawerTabs">
-            <button data-value="tracks">Tracks</button><button data-value="practice">Practice</button><button data-value="song">Song</button>
-          </div>
+          <h2 id="drawerTitle">Tracks and practice</h2>
           <button class="icon-btn" id="drawerClose" title="Close the panel (B)"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
         </div>
+        <section class="panel" data-panel="songs">
+          <div class="panel-head"><h2 class="ph">Songs</h2></div>
+          <div id="libraryMenu"></div>
+        </section>
         <section class="panel" data-panel="tracks">
           <div class="panel-head">
             <h2 class="ph">Tracks</h2>
-            <span class="hint">click to view · ⌘/ctrl-click to stack</span>
           </div>
           <ul class="track-list" id="trackList"></ul>
+          <p class="hint"><span class="for-mouse">Click a track to view it. ⌘ or Ctrl-click, or the eye, stacks several.</span><span class="for-touch">Tap a track to view it, or the eye to stack several.</span></p>
         </section>
         <section class="panel" data-panel="practice">
-          <div class="panel-head"><h2 class="ph">Practice</h2><button class="link-btn" id="progressBtn" title="Practice time and passage speeds (P)">Progress ›</button></div>
+          <div class="panel-head"><h2 class="ph">Practice</h2><button class="link-btn" id="progressBtn" title="Practice time and passage speeds (P)">Progress</button></div>
           <div class="practice-row">
             <span class="pr-label">Pitch</span>
             <div class="stepper">
@@ -257,19 +260,19 @@
           </div>
           <div class="tuning-tip" id="tuningTip" hidden></div>
           <div class="practice-row loops-head">
-            <span class="pr-label">Saved loops</span>
-            <button class="link-btn" id="saveLoopBtn" disabled title="Select bars first (drag on the sheet or the bar map)">+ Save loop</button>
+            <h3 class="pr-head">Saved loops</h3>
+            <button class="link-btn" id="saveLoopBtn" disabled title="Select bars first (drag on the sheet or the bar map)">Save loop</button>
           </div>
           <ul class="saved-loops" id="savedLoops"><li class="empty-note">Drag across bars (or press 1, 2, 4 or 8) to loop them, then save the loop here.</li></ul>
           <div class="practice-row loops-head rec-head">
-            <span class="pr-label">Your recording</span>
-            <button class="link-btn" id="recLoadBtn" title="Load an MP3/M4A of the song and sync it to the tab">+ Load audio</button>
+            <h3 class="pr-head">Your recording</h3>
+            <button class="link-btn" id="recLoadBtn" title="Load an MP3/M4A of the song and sync it to the tab">Load audio</button>
           </div>
           <div class="rec-info" id="recInfo"></div>
           <input type="file" id="recInput" accept="audio/*,.mp3,.m4a,.wav,.ogg,.flac" hidden />
           <div class="practice-row loops-head notes-head">
-            <span class="pr-label">Bar notes</span>
-            <button class="link-btn" id="addNoteBtn" title="Pin a note to the current bar (N)">+ Add note</button>
+            <h3 class="pr-head">Bar notes</h3>
+            <button class="link-btn" id="addNoteBtn" title="Pin a note to the current bar (N)">Add note</button>
           </div>
           <ul class="bar-notes" id="barNotes"><li class="empty-note">Press N to pin a note to the current bar.</li></ul>
         </section>
@@ -280,6 +283,34 @@
         <button class="shortcut-hint" id="shortcutHint">Press <kbd>?</kbd> for keyboard shortcuts</button>
       </aside>
 
+      <section class="routine" id="routinePanel" aria-labelledby="rtTitle" hidden>
+        <div class="rt-head">
+          <h2 id="rtTitle">Today's routine</h2>
+          <button class="icon-btn" id="rtCollapse" title="Hide the steps" aria-expanded="true" aria-controls="rtBody"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6" /></svg></button>
+          <button class="icon-btn" id="rtClose" title="Close (your place is kept)"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
+        </div>
+        <p class="rt-sub"><span class="rt-key" id="rtKey"></span><span class="rt-now" id="rtNow"></span></p>
+        <div class="rt-bars" id="rtBars" aria-hidden="true"></div>
+        <div class="rt-actions">
+          <button class="btn primary" id="rtStart">Start</button>
+          <button class="btn" id="rtNext">Next</button>
+          <button class="btn" id="rtPause" title="Pause the timer"><svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14" /></svg><span>Pause</span></button>
+          <button class="btn" id="rtSkip">Skip</button>
+          <button class="btn" id="rtSwap"><svg viewBox="0 0 24 24"><path d="M4 8h15l-3-3M20 16H5l3 3" /></svg>Swap</button>
+        </div>
+        <div class="rt-body" id="rtBody">
+          <ol class="rt-steps" id="rtSteps"></ol>
+          <p class="rt-hint" id="rtHint"></p>
+          <p class="rt-status" id="rtStatus" role="status"></p>
+          <details class="rt-settings" id="rtSettings">
+            <summary>Adjust the steps</summary>
+            <div class="rt-rows" id="rtRows"></div>
+          </details>
+        </div>
+      </section>
+
+      <section class="wait-pill" id="waitPill" aria-label="What to play"></section>
+
       <main class="stage" aria-label="Sheet music">
         <div class="viewport" id="viewport" tabindex="0" role="region" aria-label="Sheet music, scrollable">
           <div class="paper" id="paper">
@@ -288,14 +319,21 @@
           </div>
           <div class="empty" id="empty">
             <div class="empty-card">
-              <div class="empty-icon">
-                <svg viewBox="0 0 64 64"><rect x="10" y="14" width="44" height="36" rx="4" /><path d="M16 24h32M16 30h32M16 36h32M16 42h32" /><circle cx="26" cy="30" r="3" /><circle cx="38" cy="36" r="3" /></svg>
-              </div>
-              <h2>Drop a Guitar Pro file here</h2>
-              <p>Supports <b>.gp</b> (GP7/8), <b>.gpx</b> (GP6) and older <b>.gp3/.gp4/.gp5</b> files.</p>
-              <button class="btn primary" id="emptyOpen">Choose a file</button>
-              <div class="empty-samples" id="emptySamples"></div>
+              <svg class="empty-strings" viewBox="0 0 170 60" aria-hidden="true">
+                <g class="st-1"><path d="M0 5h170" /></g><g class="st-2"><path d="M0 15h170" /><circle cx="122" cy="15" r="6.5" /></g>
+                <g class="st-3"><path d="M0 25h170" /><circle cx="50" cy="25" r="6.5" /></g><g class="st-4"><path d="M0 35h170" /></g>
+                <g class="st-5"><path d="M0 45h170" /><circle cx="86" cy="45" r="6.5" /></g><g class="st-6"><path d="M0 55h170" /></g>
+              </svg>
+              <h2><span class="for-mouse">Drop a Guitar Pro file here</span><span class="for-touch">Open a Guitar Pro file</span></h2>
+              <p>.gp, .gpx and older .gp3, .gp4 and .gp5 files</p>
+              <button class="btn primary" id="emptyOpen"><svg viewBox="0 0 24 24"><path d="M12 15V4M7 9l5-5 5 5M5 20h14" /></svg>Choose a file</button>
             </div>
+            <div class="empty-samples" id="emptySamples"></div>
+            <section class="home-routine" id="homeRoutine" aria-labelledby="hrTitle">
+              <div class="hr-head"><h2 id="hrTitle">Today's routine</h2> <span id="hrKey"></span></div>
+              <ol class="rt-steps" id="hrSteps"></ol>
+              <button class="btn primary" id="hrStart">Start routine</button>
+            </section>
           </div>
         </div>
         <div class="tips" id="tips" hidden role="note" aria-label="Getting started">
@@ -308,33 +346,7 @@
           </ul>
           <button class="link-btn" id="tipsMore">All shortcuts (?)</button>
         </div>
-        <section class="routine" id="routinePanel" aria-labelledby="rtTitle" hidden>
-          <div class="rt-head">
-            <h2 id="rtTitle">Today's routine</h2>
-            <span class="rt-key" id="rtKey"></span>
-            <span class="rt-now" id="rtNow"></span>
-            <button class="icon-btn" id="rtPause" title="Pause the timer"><svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14" /></svg></button>
-            <button class="icon-btn" id="rtCollapse" title="Hide the steps" aria-expanded="true" aria-controls="rtBody"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6" /></svg></button>
-            <button class="icon-btn" id="rtClose" title="Close (your place is kept)"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
-          </div>
-          <div class="rt-body" id="rtBody">
-            <ol class="rt-steps" id="rtSteps"></ol>
-            <p class="rt-hint" id="rtHint"></p>
-            <div class="rt-actions">
-              <button class="btn primary" id="rtStart">Start</button>
-              <button class="btn" id="rtNext">Next</button>
-              <button class="btn" id="rtSkip">Skip</button>
-              <button class="btn" id="rtSwap">Swap</button>
-            </div>
-            <p class="rt-status" id="rtStatus" role="status"></p>
-            <details class="rt-settings" id="rtSettings">
-              <summary>Adjust the steps</summary>
-              <div class="rt-rows" id="rtRows"></div>
-            </details>
-          </div>
-        </section>
         <div class="count-in" id="countIn"></div>
-        <div class="wait-pill" id="waitPill"></div>
         <div class="drop-overlay" id="dropOverlay"><div>Drop to open</div></div>
         <div class="loading" id="loading"><div class="spinner"></div><span id="loadingText">Loading…</span></div>
       </main>
@@ -344,7 +356,7 @@
           <span class="fb-title">Chords</span>
           <span class="fb-track" id="chordsTrack"></span>
           <span class="chords-key" id="chordsKey"></span>
-          <span class="fb-legend"><span class="fb-tip">click a chord to hear it and jump to its first bar</span></span>
+          <span class="fb-legend"><span class="fb-tip">Click a chord to hear it and jump to its first bar</span></span>
         </div>
         <div class="chords-strip" id="chordsStrip"></div>
       </section>
@@ -354,7 +366,7 @@
           <span class="fb-title">Fretboard</span>
           <span class="fb-track" id="fbTrack"></span>
           <!-- On phones the scale, limits and Find the note fold behind this button (see .fb-tools in style.css). -->
-          <button class="chip-toggle fb-tools-btn" id="fbToolsBtn" aria-expanded="false" aria-controls="fbTools" title="Scale, limits and Find the note">Scale &amp; more<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></button>
+          <button class="chip-toggle fb-tools-btn" id="fbToolsBtn" aria-expanded="false" aria-controls="fbTools" title="Scale, limits and Find the note">Scale and more<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></button>
           <span class="fb-tools" id="fbTools">
             <span class="fb-scale-ctl">
               <select class="select mini" id="scaleRoot" aria-label="Scale root" title="Show a scale on the neck; Auto follows the key of the passage you're in"></select>
@@ -368,18 +380,21 @@
             </span>
             <button class="chip-toggle" id="drillBtn" aria-pressed="false" title="Find the note: the app asks for a note (every G, every ♭3 in a box, the 5th of A) and listens for you to play it">Find the note</button>
           </span>
+          <button class="chip-toggle fb-skip" id="drillSkip" title="Show where they are and ask another">Skip this note</button>
+          <button class="icon-btn fb-close" id="fbClose" title="Close the fretboard"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
           <button class="chip-toggle" id="chordTonesBtn" aria-pressed="false" hidden title="Chord tones: light up the notes of the chord that's playing (R, 3, 5, 7) over the scale, with the next chord's notes in dashed rings">Chord tones</button>
           <span class="fb-ct-now" id="chordNow" hidden></span>
           <span class="fb-legend">
             <i class="lg note"></i>now <i class="lg next"></i>next <span class="lg-ct"><i class="lg ct"></i>chord tone <i class="lg ctn"></i>next chord</span> <i class="lg harm"></i>harmonic <i class="lg dead"></i>muted
-            <span class="fb-tip">· click any fret to hear it</span>
+            <span class="fb-tip">Click any fret to hear it</span>
           </span>
         </div>
         <div class="fb-drill" id="fbDrill" hidden>
-          <span class="fd-ask" id="drillAsk" role="status"></span>
-          <span class="wp-heard fd-heard" title="What the microphone hears"><span class="wp-level"></span>hearing <i>–</i></span>
+          <p class="fd-ask" id="drillAsk" role="status"></p>
+          <div class="fd-bar">
+          <span class="wp-heard fd-heard" title="What the microphone hears"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg><span class="wp-level"></span><span>hearing <i>–</i></span></span>
           <span class="fd-stats" id="drillStats"></span>
-          <button class="link-btn" id="drillSkip" title="Show where they are and ask another">Skip</button>
+          </div>
         </div>
         <div class="fretboard" id="fretboard"></div>
       </section>
@@ -394,7 +409,7 @@
         </button>
         <button class="icon-btn" id="standNext" title="Next bar"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" /></svg></button>
         <span class="sb-sep"></span>
-        <button class="toggle" id="standLoop" title="Loop"><svg viewBox="0 0 24 24"><path d="M17 2l3 3-3 3M3 11V9a4 4 0 0 1 4-4h13M7 22l-3-3 3-3M21 13v2a4 4 0 0 1-4 4H4" /></svg></button>
+        <button class="toggle" id="standLoop" title="Loop" aria-label="Loop"><svg viewBox="0 0 24 24"><path d="M17 2l3 3-3 3M3 11V9a4 4 0 0 1 4-4h13M7 22l-3-3 3-3M21 13v2a4 4 0 0 1-4 4H4" /></svg><span>Loop</span></button>
         <button class="icon-btn" id="standSlower" title="Slower">−</button>
         <span class="sb-speed" id="standSpeed">100%</span>
         <button class="icon-btn" id="standFaster" title="Faster">+</button>
@@ -434,12 +449,19 @@
                 <svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8M15 7h6v6" /></svg>
                 <span>Trainer</span>
               </button>
-              <div class="popover" id="trainerPop">
-                <div class="pop-title">Speed trainer</div>
+              <div class="popover" id="trainerPop" role="group" aria-labelledby="trainerTitle">
+                <div class="menu-head"><h2 id="trainerTitle">Speed trainer</h2><button class="icon-btn menu-close" data-opener="trainerBtn" title="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg></button></div>
                 <p>Each time the loop repeats, speed goes up until it reaches the target.</p>
-                <label>Start <input type="number" id="trStart" min="25" max="200" step="5" value="60" />%</label>
-                <label>Step <input type="number" id="trStep" min="1" max="25" step="1" value="5" />%</label>
-                <label>Target <input type="number" id="trTarget" min="25" max="200" step="5" value="100" />%</label>
+                <div class="tr-fields">
+                  <label>Start % <input type="number" id="trStart" min="25" max="200" step="5" value="60" /></label>
+                  <label>Step % <input type="number" id="trStep" min="1" max="25" step="1" value="5" /></label>
+                  <label>Target % <input type="number" id="trTarget" min="25" max="200" step="5" value="100" /></label>
+                </div>
+                <h3>Speed presets</h3>
+                <div class="presets" id="trainerPresets" role="group" aria-label="Speed presets">
+                  <button data-speed="50">50%</button><button data-speed="60">60%</button><button data-speed="75">75%</button>
+                  <button data-speed="90">90%</button><button data-speed="100">100%</button><button data-speed="125">125%</button>
+                </div>
               </div>
             </div>
             <button class="toggle" id="countInBtn" title="Count-in before playback (C)">
@@ -504,19 +526,19 @@
       </footer>
     </div>
 
-    <div class="modal" id="syncModal" hidden>
+    <div class="modal full" id="syncModal" hidden>
       <div class="modal-card">
         <div class="modal-head"><h2>Sync your recording <span class="modal-sub" id="syncName"></span></h2><button class="icon-btn" id="syncClose" title="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg></button></div>
         <ol class="sync-steps">
           <li>
-            <b>Find it automatically.</b> Listens to the recording and lines the tab up with it, following the band if it speeds up or slows down. Works best when the recording plays what the tab says.
+            <h3>Find it automatically</h3> Listens to the recording and lines the tab up with it, following the band if it speeds up or slows down. Works best when the recording plays what the tab says.
             <div class="sync-tap">
               <button class="btn primary" id="autoSyncBtn">Auto-sync</button>
               <span class="tap-count" id="autoSyncStatus" role="status"></span>
             </div>
           </li>
           <li>
-            <b>Or tap along.</b> Press Start and the recording plays from the very beginning (use +5s to skip a long intro). Tap <kbd>Space</kbd> (or the pad) on the
+            <h3>Or tap along</h3> Press Start and the recording plays from the very beginning (use +5s to skip a long intro). Tap <kbd>Space</kbd> (or the pad) on the
             <em>first beat of every bar</em>, starting at bar 1. Tap as long as you like (the more bars, the tighter the sync, especially if the band speeds up), then press Stop.
             <div class="sync-tap">
               <button class="btn" id="tapStart">Start</button>
@@ -527,7 +549,7 @@
             </div>
           </li>
           <li>
-            <b>Fine-tune.</b> Preview from bar 1. If the cursor runs ahead of the recording, shift later; if it lags, shift earlier.
+            <h3>Fine-tune</h3> Preview from bar 1. If the cursor runs ahead of the recording, shift later; if it lags, shift earlier.
             <div class="nudges">
               <button class="btn" id="syncPreview">Preview</button>
               <span class="nudge-label">Shift</span>
@@ -541,12 +563,13 @@
       </div>
     </div>
 
-    <div class="modal" id="practiceModal" hidden>
-      <div class="modal-card wide practice-card">
+    <div class="modal page" id="practiceModal" hidden>
+      <div class="modal-card practice-card">
         <div class="modal-head"><h2>Exercises</h2><button class="icon-btn" id="practiceClose" title="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg></button></div>
-        <div class="rt-entry" id="pxRoutine"></div>
-        <p class="sc-intro">Each exercise opens as a song, so you can loop it, slow it down, and use wait mode, the fretboard and the chord sheet on it.</p>
+        <div class="px-page">
+        <ul class="px-types" id="pxTypes" aria-label="Exercises"></ul>
         <div class="px-form" id="pxForm">
+          <div class="rt-entry" id="pxRoutine"></div>
           <div class="px-fields" id="pxFields"></div>
           <section class="px-key" id="pxKey" aria-labelledby="pxKeyTitle">
             <div class="px-key-head">
@@ -560,7 +583,7 @@
             <div class="px-chords" id="pxChords"></div>
           </section>
           <section class="px-changes" id="pxChanges" aria-labelledby="cmTitle" hidden>
-            <h3 id="cmTitle">One minute</h3>
+            <h3 class="rt-sr" id="cmTitle">One minute</h3>
             <div class="cm-main">
               <div class="cm-pair" id="cmPair"></div>
               <div class="cm-clock">
@@ -584,52 +607,53 @@
             <div class="cm-recent" id="cmRecent"></div>
           </section>
           <div class="px-foot">
+            <p class="px-about" id="pxAbout">Opens as a song, so you can loop it, slow it down and use wait mode, the fretboard and the chord sheet on it.</p>
             <p class="px-problem" id="pxProblem" role="status"></p>
             <button class="btn primary" id="pxCreate">Create</button>
           </div>
         </div>
+        </div>
       </div>
     </div>
 
-    <div class="modal" id="tunerModal" hidden>
+    <div class="modal full" id="tunerModal" hidden>
       <div class="modal-card tuner-card">
         <div class="modal-head"><h2>Tuner <span class="modal-sub" id="tunerTuning"></span></h2><button class="icon-btn" id="tunerClose" title="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg></button></div>
         <div class="tuner-dial">
-          <svg viewBox="0 0 300 160" class="tuner-svg">
-            <path d="M30 150 A120 120 0 0 1 270 150" class="td-arc" />
-            <path d="M138 31 A120 120 0 0 1 162 31" class="td-zone" />
+          <svg viewBox="0 0 300 160" class="tuner-svg" id="tunerDial">
             <g id="tunerTicks"></g>
             <line x1="150" y1="150" x2="150" y2="40" class="td-needle" id="tunerNeedle" />
             <circle cx="150" cy="150" r="6" class="td-hub" />
           </svg>
+          <div class="tuner-sides" aria-hidden="true"><span>flat</span><span>sharp</span></div>
           <div class="tuner-note" id="tunerNote">–</div>
           <div class="tuner-cents" id="tunerCents">Play a string</div>
         </div>
         <div class="tuner-strings" id="tunerStrings"></div>
-        <p class="tuner-hint">Click a string for a reference note. Uses your microphone; nothing is recorded or sent anywhere.</p>
+        <p class="tuner-hint">Press a string to hear its reference note. The tuner uses your microphone; nothing is recorded or sent anywhere.</p>
       </div>
     </div>
 
-    <div class="modal" id="progressModal" hidden>
-      <div class="modal-card wide">
-        <div class="modal-head"><h2>Practice progress <span class="modal-sub" id="progressSong"></span></h2><button class="icon-btn" id="progressClose" title="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg></button></div>
+    <div class="modal page" id="progressModal" hidden>
+      <div class="modal-card">
+        <div class="modal-head"><h2>Practice progress <span class="modal-sub" id="progressSong"></span></h2><label class="pg-goal">Daily goal <input type="number" min="5" max="240" step="5" id="pgGoal" /> minutes</label><button class="icon-btn" id="progressClose" title="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg></button></div>
         <div class="rt-entry" id="pgRoutine"></div>
         <div id="progressBody"></div>
       </div>
     </div>
 
-    <div class="modal" id="soloModal" hidden>
-      <div class="modal-card wide solo-card">
-        <div class="modal-head"><h2>Your solo <span class="modal-sub" id="soloSub"></span></h2><button class="icon-btn" id="soloClose" title="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg></button></div>
+    <div class="modal page" id="soloModal" hidden>
+      <div class="modal-card solo-card">
+        <div class="modal-head"><h2>Your solo <span class="modal-sub" id="soloSub"></span></h2><span id="soloTakes"></span><button class="icon-btn" id="soloClose" title="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg></button></div>
         <div id="soloBody"></div>
-        <div class="solo-actions"><button class="btn primary" id="soloAgain">Record another take</button></div>
+        <div class="solo-actions"><button class="btn primary" id="soloAgain"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="3.5" class="fill" /></svg>Record another take</button></div>
       </div>
     </div>
 
-    <div class="modal" id="soundModal" hidden>
+    <div class="modal full" id="soundModal" hidden>
       <div class="modal-card">
         <div class="modal-head"><h2>Sound check</h2><button class="icon-btn" id="soundClose" title="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg></button></div>
-        <p class="sc-intro">No sound? Turn your volume up, then play each test and say whether you heard it.</p>
+        <p class="sc-intro">No sound? Turn your volume up, play each test, and say whether you heard it.</p>
         <div class="sc-engine" id="scEngine"></div>
         <ol class="sc-tests" id="scTests"></ol>
         <div class="sc-advice" id="scAdvice" role="status"></div>
@@ -660,7 +684,7 @@
       <div class="modal-card about-card">
         <div class="modal-head"><h2>About Tab Trainer</h2><button class="icon-btn" id="aboutClose" title="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg></button></div>
         <p>Tab Trainer shows Guitar Pro files as notation and tab and helps you practise them. Everything stays on your device: your files, recordings and practice history are never uploaded.</p>
-        <h4>Built with</h4>
+        <h3>Built with</h3>
         <ul class="credits">
           <li><a href="https://www.alphatab.net" target="_blank" rel="noopener">alphaTab</a> by Daniel Kuschny and contributors: reading, engraving and playback. Mozilla Public License 2.0.</li>
           <li><a href="https://github.com/steinbergmedia/bravura" target="_blank" rel="noopener">Bravura</a> music font by Steinberg Media Technologies. SIL Open Font License 1.1.</li>
@@ -668,17 +692,17 @@
           <li>Sonivox sound bank (Basic tone), © 2004–2006 Sonic Network, Inc. Apache License 2.0.</li>
           <li><a href="https://github.com/RedHatOfficial/RedHatFont" target="_blank" rel="noopener">Red Hat Display and Red Hat Text</a> typefaces. SIL Open Font License 1.1.</li>
         </ul>
-        <h4>Demo songs</h4>
+        <h3>Demo songs</h3>
         <p>Greensleeves (traditional, 16th century) and Ode to Joy (Beethoven, 1824) are public-domain melodies. Their arrangements here, and the Drop D Groove exercise, were written for Tab Trainer and are dedicated to the public domain (CC0).</p>
         <p class="about-note">Guitar Pro is a trademark of Arobas Music. Tab Trainer is an independent project, not affiliated with Arobas Music.</p>
       </div>
     </div>
-    <div class="modal" id="helpModal" hidden>
+    <div class="modal full" id="helpModal" hidden>
       <div class="modal-card">
         <div class="modal-head"><h2>Keyboard shortcuts</h2><button class="icon-btn" id="helpClose" title="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg></button></div>
         <div class="help-grid">
           <div>
-            <h4>Playback</h4>
+            <h3>Playback</h3>
             <dl>
               <dt><kbd>Space</kbd></dt><dd>Play / pause</dd>
               <dt><kbd>Enter</kbd></dt><dd>Back to start</dd>
@@ -694,9 +718,9 @@
             </dl>
           </div>
           <div>
-            <h4>Looping</h4>
+            <h3>Looping</h3>
             <dl>
-              <dt>Drag</dt><dd>Select bars to loop (sheet or bar map)</dd>
+              <dt><kbd>Drag</kbd></dt><dd>Select bars to loop (sheet or bar map)</dd>
               <dt><kbd>L</kbd></dt><dd>Loop on / off</dd>
               <dt><kbd>1</kbd> <kbd>2</kbd> <kbd>4</kbd> <kbd>8</kbd></dt><dd>Loop that many bars from here</dd>
               <dt><kbd>⇧</kbd><kbd>←</kbd> <kbd>⇧</kbd><kbd>→</kbd></dt><dd>Shrink / grow the loop</dd>
@@ -705,9 +729,9 @@
               <dt><kbd>Esc</kbd></dt><dd>Clear the loop</dd>
               <dt><kbd>N</kbd></dt><dd>Note on the current bar</dd>
               <dt><kbd>X</kbd></dt><dd>Mark a section here</dd>
-              <dt>Click note</dt><dd>Hear it (while paused)</dd>
+              <dt><kbd>Click</kbd></dt><dd>Hear a note (while paused)</dd>
             </dl>
-            <h4>View</h4>
+            <h3>View</h3>
             <dl>
               <dt><kbd>F</kbd></dt><dd>Fretboard</dd>
               <dt><kbd>K</kbd></dt><dd>Chord sheet</dd>

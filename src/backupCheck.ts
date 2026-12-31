@@ -119,6 +119,7 @@ const prefs = some({
   fretboard: bool,
   fbLabels: oneOf('notes', 'frets', 'intervals'),
   lefty: bool,
+  stringColors: bool,
   overview: bool,
   volume: num,
   metronome: bool,

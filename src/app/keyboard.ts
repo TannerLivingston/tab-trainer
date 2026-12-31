@@ -15,7 +15,7 @@ import { setSoloModal, toggleSolo } from './solo';
 import { setSoundCheck } from './soundCheck';
 import { setStand } from './stand';
 import { stepBar } from './transport';
-import { applyToneChoice, drawerCovers, setDrawer, setZoom, toggleDrawer, toggleFretboard, toggleOverview } from './view';
+import { applyToneChoice, drawerCovers, leaveSongs, setDrawer, setZoom, toggleDrawer, toggleFretboard, toggleOverview } from './view';
 
 /** Keys typed into a text field, dropdown or editor belong to that control, not to shortcuts. */
 function isTextEntry(el: EventTarget | null) {
@@ -153,6 +153,7 @@ export function init() {
       '8': () => loopBarsFromHere(8),
       Escape: () => {
         if (anyPopupOpen()) return closePopups();
+        if (app.classList.contains('songs-open')) return leaveSongs();
         if (drawerCovers()) return setDrawer('none');
         if (app.classList.contains('stand')) return setStand(false);
         if (api.playbackRange) clearLoop();

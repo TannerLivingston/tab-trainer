@@ -5,14 +5,14 @@ import { pluck } from '../pluck';
 import type { SongState } from '../storage';
 import { noteName, tuningInfo } from '../tuning';
 import { setupChords, updateNumerals } from './chordSheet';
-import { $, api, app, type Beat, escapeHtml, prefs, state } from './ctx';
+import { $, api, app, type Beat, escapeHtml, persistPrefs, prefs, state } from './ctx';
 import { limitClick, refreshAids, setFbTools } from './fretboardAids';
 import { moveWaitMute, refreshTargets } from './mic';
 import { fretboard, overview, scaleControls, waitMode } from './parts';
 import { updateRetabUi } from './retabUi';
 import { drillClick, drillNeckChanged } from './drill';
-import { STANDARD_TUNING } from '../scaleControls';
-import { toggleFretboard } from './view';
+import { type ScaleSetting, STANDARD_TUNING } from '../scaleControls';
+import { setPanel, toggleFretboard } from './view';
 
 export function setupFretboard() {
   const score = api.score;
@@ -51,13 +51,16 @@ export function setupFretboard() {
   drillNeckChanged();
 }
 
+/** A first scale to look at: A minor pentatonic, box 1. */
+const FIRST_SCALE: ScaleSetting = { root: 9, type: 'minorPent', pos: 0, system: 'box' };
+
 /**
  * The fretboard on its own (roadmap #5): with no song open it's a standard-tuned neck where you
  * pick a key and scale, step through its shapes and click notes to hear them.
  */
 export function setupFreeFretboard() {
   if (api.score) return;
-  $('fbTrack').innerHTML = '<b>Fretboard</b> <span>Standard tuning</span>';
+  $('fbTrack').innerHTML = '<b>Fretboard</b>';
   fretboard.setup(STANDARD_TUNING.map(noteName), 0, STANDARD_TUNING);
   fretboard.onNoteClick = (s, fret) => {
     const midi = STANDARD_TUNING[s] + fret;
@@ -67,16 +70,25 @@ export function setupFreeFretboard() {
     return noteName(midi);
   };
   fretboard.show([]);
-  scaleControls.load(prefs.freeScale);
+  scaleControls.load(prefs.freeScale.root === null ? FIRST_SCALE : prefs.freeScale);
   refreshAids();
+}
+
+/** The start screen shows the neck too, where there's room, whatever the setting for songs is. */
+export function showFreeFretboard() {
+  if (!api.score && matchMedia('(min-width: 641px) and (min-height: 700px)').matches) setPanel('show-fretboard', 'fretBtn', true);
 }
 
 /** Show the fretboard with a scale on it, ready to step through its shapes (from the empty screen or the Practice dialog). */
 export function openScales() {
   if (!app.classList.contains('show-fretboard')) toggleFretboard();
+  else if (!prefs.fretboard) {
+    // It was only up because this is the start screen: from now on it stays.
+    prefs.fretboard = true;
+    persistPrefs();
+  }
   if (scaleControls.setting.root === null || (scaleControls.setting.root === 'auto' && !api.score)) {
-    // A first scale to look at: A minor pentatonic, box 1.
-    scaleControls.choose({ root: 9, type: 'minorPent', pos: 0, system: 'box' });
+    scaleControls.choose({ ...FIRST_SCALE });
   }
   setFbTools(true);
   $('fretboardPanel').scrollIntoView({ block: 'nearest' });

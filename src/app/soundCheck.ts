@@ -2,7 +2,7 @@
 // heard it, and say what to do. Also shows whether the player's audio engine is running.
 import { outputRoute, resumeOutput } from '../tone';
 import { restartAudio, synthContext, useBackupRoute } from './audio';
-import { $, closePopups, prefs, segmented, segmentedMark } from './ctx';
+import { $, closePopups, ICONS, prefs, segmented, segmentedMark } from './ctx';
 
 type Heard = boolean | undefined;
 
@@ -114,9 +114,9 @@ function renderTests() {
     const li = document.createElement('li');
     li.className = 'sc-test';
     li.innerHTML = `<div class="sc-text"><b></b><span></span><em class="sc-note" role="status"></em></div>
-      <button class="btn sc-play">Play</button>
+      <button class="btn sc-play">${ICONS.play}Play</button>
       <div class="segmented small sc-answer" role="group" aria-label="Did you hear it?">
-        <button data-heard="yes">Heard it</button><button data-heard="no">Silence</button>
+        <button data-heard="yes">Heard it</button><button data-heard="no">Nothing</button>
       </div>`;
     li.querySelector('b')!.textContent = `${i + 1}. ${t.title}`;
     li.querySelector('span')!.textContent = t.detail;
@@ -143,16 +143,17 @@ function renderTests() {
 /** What to do, from the answers so far (each test only matters if the ones before it were silent). */
 function renderAdvice() {
   const host = $('scAdvice');
-  host.replaceChildren();
   const say = (text: string, action?: { label: string; run: () => void }) => {
+    host.replaceChildren();
     const p = document.createElement('p');
     p.textContent = text;
     if (action) {
       const b = Object.assign(document.createElement('button'), { className: 'btn primary', textContent: action.label });
       b.onclick = action.run;
-      p.append(' ', b);
+      p.append(b);
     }
     host.append(p);
+    host.classList.toggle('found', heard.some((h) => h !== undefined));
   };
   const [player, fresh, element, file] = heard;
   if (player === true)
@@ -211,7 +212,7 @@ function renderEngine() {
     `route: ${outputRoute() === 'element' ? 'backup (audio element)' : 'direct'}`,
   ]
     .filter(Boolean)
-    .join(' · ');
+    .join(', ');
 }
 
 export function setSoundCheck(open: boolean) {

@@ -59,7 +59,10 @@ await page.click('#drillBtn');
 await page.waitForSelector('#fbDrill:not([hidden])');
 await page.waitForFunction(() => document.getElementById('fbDrill').dataset.targets);
 check((await page.getAttribute('#drillBtn', 'aria-pressed')) === 'true', 'Find the note is on');
-check(await page.evaluate(() => getComputedStyle(document.querySelector('.fb-scale .fb-sc')).display === 'none'), 'the scale steps back so it does not give the answers away');
+check(await page.evaluate(() => {
+  const spots = [...document.querySelectorAll('.fb-scale .fb-sc')];
+  return spots.length > 0 && spots.every((g) => getComputedStyle(g.querySelector('text')).display === 'none') && new Set(spots.map((g) => getComputedStyle(g.querySelector('circle')).fill)).size === 1;
+}), 'the scale is plain rings, without names or roots, so it does not give the answers away');
 
 // A wrong note first: a semitone above the first answer.
 let q = await bar();

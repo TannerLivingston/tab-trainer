@@ -164,7 +164,7 @@ scenarios.practiceTools = {
     await click('#themeSwatches button[data-value="night"]');
     await caption('Sheet themes: Paper, Sepia, Night');
     await wait(1200);
-    await click('.song-head');
+    await click('#displayMenu .menu-close');
     await wait(5000);
     await click('#playBtn');
     await key('?');
@@ -196,8 +196,8 @@ scenarios.altTuning = {
     await click('#displayBtn');
     await wait(400);
     await click('#fbLabels button[data-value="frets"]');
-    await click('.switch-row');
-    await click('.song-head');
+    await click('label:has(#followToggle)');
+    await click('#displayMenu .menu-close');
     await caption('Fretboard options: fret numbers and left-handed');
     await wait(9000);
     await click('#playBtn');
@@ -313,7 +313,7 @@ scenarios.overnightTour = {
     await wait(500);
     await click('#appTheme [data-value="light"]');
     await wait(1200);
-    await click('.song-head');
+    await click('#displayMenu .menu-close');
     await key('k');
     await caption('Click a chord: hear it and see the shape on the fretboard');
     await wait(1000);
@@ -321,7 +321,7 @@ scenarios.overnightTour = {
     await wait(2500);
     await click('.chord-card >> nth=6');
     await wait(2500);
-    await caption("The ring by the logo tracks today's practice toward your daily goal");
+    await caption("The ring at the top left tracks today's practice toward your daily goal");
     await click('#goalRing');
     await wait(3000);
     await key('Escape');

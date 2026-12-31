@@ -15,6 +15,8 @@ export interface Prefs {
   fretboard: boolean;
   fbLabels: 'notes' | 'frets' | 'intervals';
   lefty: boolean;
+  /** Each string in its own colour, or everything in the text colour. */
+  stringColors: boolean;
   overview: boolean;
   volume: number;
   metronome: boolean;
@@ -108,6 +110,7 @@ const DEFAULT_PREFS: Prefs = {
   fretboard: false,
   fbLabels: 'notes',
   lefty: false,
+  stringColors: true,
   overview: true,
   volume: 80,
   metronome: false,

@@ -1,6 +1,7 @@
 // Chord sheet: the chord shapes a track uses, drawn as diagrams. Uses the chord diagrams stored
 // in the file when there are any; otherwise derives shapes from the tab itself (beats with three or
 // more fretted notes) and names them with a small chord recogniser.
+import { stringColor } from './strings';
 import type * as alphaTab from '@coderline/alphatab';
 import { pretty } from './tuning';
 
@@ -160,8 +161,8 @@ function el(tag: string, attrs: Record<string, string | number>) {
   return node;
 }
 
-/** Classic chord-box diagram: strings vertical (low string on the left), frets horizontal. */
-export function chordDiagram(shape: Pick<ChordShape, 'frets' | 'barre'>): SVGSVGElement {
+/** Classic chord-box diagram: strings vertical (low string on the left) in their own colours, frets horizontal. */
+export function chordDiagram(shape: Pick<ChordShape, 'frets' | 'barre'> & { tuning?: number[] }): SVGSVGElement {
   const lowToHigh = [...shape.frets].reverse();
   const n = lowToHigh.length;
   const played = lowToHigh.filter((f) => f > 0);
@@ -170,16 +171,18 @@ export function chordDiagram(shape: Pick<ChordShape, 'frets' | 'barre'>): SVGSVG
   const base = maxFret <= 4 ? 1 : minFret;
   const rows = Math.max(4, Math.min(5, maxFret - base + 1));
   const W = 76;
-  const left = 14;
+  const left = 13;
   const top = 18;
-  const sx = (W - left - 8) / (n - 1);
+  const sx = (W - left * 2) / (n - 1);
   const sy = 13;
+  const right = left + (n - 1) * sx;
+  const color = (s: number) => `st-${stringColor(n - 1 - s, shape.tuning ?? [])}`;
   const svg = el('svg', { viewBox: `0 0 ${W} ${top + rows * sy + 8}`, class: 'chord-svg' }) as SVGSVGElement;
-  for (let r = 0; r <= rows; r++) svg.append(el('line', { x1: left, x2: left + (n - 1) * sx, y1: top + r * sy, y2: top + r * sy, class: 'cd-fret' }));
-  for (let s = 0; s < n; s++) svg.append(el('line', { x1: left + s * sx, x2: left + s * sx, y1: top, y2: top + rows * sy, class: 'cd-string' }));
-  if (base === 1) svg.append(el('rect', { x: left - 1, y: top - 3, width: (n - 1) * sx + 2, height: 3.5, class: 'cd-nut' }));
+  for (let r = 0; r <= rows; r++) svg.append(el('line', { x1: left, x2: right, y1: top + r * sy, y2: top + r * sy, class: 'cd-fret' }));
+  for (let s = 0; s < n; s++) svg.append(el('line', { x1: left + s * sx, x2: left + s * sx, y1: top, y2: top + rows * sy, class: `cd-string ${color(s)}` }));
+  if (base === 1) svg.append(el('rect', { x: left - 1, y: top - 3, width: right - left + 2, height: 3.5, class: 'cd-nut' }));
   else {
-    const t = el('text', { x: left - 4, y: top + sy * 0.5 + 3.5, 'text-anchor': 'end', class: 'cd-base' });
+    const t = el('text', { x: left - 5, y: top + sy * 0.5 + 3.5, 'text-anchor': 'end', class: 'cd-base' });
     t.textContent = String(base);
     svg.append(t);
   }
@@ -188,18 +191,16 @@ export function chordDiagram(shape: Pick<ChordShape, 'frets' | 'barre'>): SVGSVG
     const strings = lowToHigh.map((f, i) => (f === b ? i : -1)).filter((i) => i >= 0);
     if (strings.length < 2) continue;
     const y = top + (b - base + 0.5) * sy;
-    svg.append(el('rect', { x: left + strings[0] * sx - 4.5, y: y - 4.5, width: (strings[strings.length - 1] - strings[0]) * sx + 9, height: 9, rx: 4.5, class: 'cd-dot' }));
+    svg.append(el('rect', { x: left + strings[0] * sx, y: y - 2, width: (strings[strings.length - 1] - strings[0]) * sx, height: 4, class: 'cd-barre' }));
   }
   lowToHigh.forEach((f, s) => {
     const x = left + s * sx;
-    if (f < 0 || f === 0) {
+    if (f < 0) {
       const t = el('text', { x, y: top - 6, 'text-anchor': 'middle', class: 'cd-open' });
-      t.textContent = f < 0 ? '×' : '○';
+      t.textContent = '×';
       svg.append(t);
-      return;
-    }
-    if (f - base >= rows) return;
-    svg.append(el('circle', { cx: x, cy: top + (f - base + 0.5) * sy, r: 4.6, class: 'cd-dot' }));
+    } else if (f === 0) svg.append(el('circle', { cx: x, cy: top - 9, r: 2.7, class: `cd-ring ${color(s)}` }));
+    else if (f - base < rows) svg.append(el('circle', { cx: x, cy: top + (f - base + 0.5) * sy, r: 4.4, class: `cd-dot ${color(s)}` }));
   });
   return svg;
 }

@@ -10,7 +10,7 @@ import { STANDARD_TUNING } from '../scaleControls';
 import { scaleDegrees, shapePhrase } from '../scales';
 import { accuracy } from '../targetGame';
 import { noteName, tuningInfo } from '../tuning';
-import { $, api, escapeHtml, state } from './ctx';
+import { $, api, app, escapeHtml, state } from './ctx';
 import { spellPc } from './fretboardAids';
 import { releaseInput, setWait, startInput, waitWanted } from './mic';
 import { fretboard, midiIn, practiceLog, scaleControls } from './parts';
@@ -67,6 +67,7 @@ function render() {
   const bar = $('fbDrill');
   const q = drill.question;
   const t = drill.tally;
+  if (drill.active) fretboard.setView(neck()?.frets ?? null);
   bar.dataset.targets = q ? q.targets.join(',') : '';
   bar.dataset.need = q?.need ?? '';
   bar.dataset.asked = String(t.asked);
@@ -80,13 +81,13 @@ function render() {
     const progress = drill.solved
       ? ` <span class="fd-done">✓ ${q.need === 'one' ? 'Yes' : 'Found them all'}</span>`
       : q.need === 'all'
-        ? ` · ${drill.found.size} of ${q.targets.length}`
+        ? ` <span class="fd-progress">${drill.found.size} of ${q.targets.length} found</span>`
         : '';
     const wrong = drill.lastWrong !== null && !drill.solved ? ` <span class="fd-wrong">✗ ${escapeHtml(spellPc(drill.lastWrong % 12))}</span>` : '';
     $('drillAsk').innerHTML = `${verb} <b>${escapeHtml(q.text)}</b>${progress}${wrong}`;
   }
   const pct = Math.round(accuracy({ hits: t.found, misses: t.wrong }) * 100);
-  $('drillStats').innerHTML = `<b>${t.solved}</b> of ${t.asked} answered · <b>${t.found}</b> found · <b>${t.wrong}</b> wrong${t.found + t.wrong ? ` · ${pct}%` : ''}`;
+  $('drillStats').innerHTML = `<span><b>${t.solved}</b> of ${t.asked} answered</span> <span><b>${t.found}</b> found, <b>${t.wrong}</b> wrong${t.found + t.wrong ? ` (${pct}%)` : ''}</span>`;
   $<HTMLButtonElement>('drillSkip').disabled = !q || drill.solved;
   // Found pitches, everywhere they fall in play.
   if (q) {
@@ -128,6 +129,14 @@ export async function setDrill(on: boolean) {
 function showDrill(on: boolean) {
   $('fbDrill').hidden = !on;
   $('fretboardPanel').classList.toggle('drilling', on);
+  app.classList.toggle('drilling', on);
+  // It takes the song's place, so it's the page's main part for now.
+  if (on) $('fretboardPanel').setAttribute('role', 'main');
+  else $('fretboardPanel').removeAttribute('role');
+  $('drillSkip').hidden = !on;
+  $('drillBtn').textContent = on ? 'Stop finding notes' : 'Find the note';
+  if (!on) fretboard.setView(null);
+  fretboard.resize();
   $('drillBtn').setAttribute('aria-pressed', String(on));
   render();
 }
@@ -181,4 +190,5 @@ export function drillNeckChanged() {
 export function init() {
   $('drillBtn').onclick = () => setDrill(!drill.active);
   $('drillSkip').onclick = skip;
+  $('drillSkip').hidden = true;
 }

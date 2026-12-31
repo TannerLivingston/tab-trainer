@@ -1,12 +1,13 @@
-// Songs: the library menu (recent files, demos, your samples folder), opening files, drag and drop.
+// Songs: the Songs panel and the start screen's list (recent files, demos, your samples folder), opening files, drag and drop.
 import * as alphaTab from '@coderline/alphatab';
 import localSamples from '../localSamples';
 import { PracticeLog } from '../practiceLog';
 import { addRecent, listRecent, loadMeta } from '../storage';
 import { toast } from '../toast';
-import { $, api, app, closePopups, escapeHtml, ICONS, type Score, setLoading, state } from './ctx';
+import { $, api, app, closePopups, ICONS, type Score, setLoading, state } from './ctx';
 import { setPractice } from './exercise';
 import { openScales } from './fretboardPanel';
+import { leaveSongs } from './view';
 
 type LibraryEntry = { name: string; url: string };
 
@@ -27,115 +28,149 @@ export const library = [...demos, ...samples];
 
 const sampleLabel = 'Your samples folder';
 
-function libraryItem(name: string, onOpen: () => void, when = '') {
+const plural = (n: number, what: string) => `${n} ${what}${n === 1 ? '' : 's'}`;
+
+/** One line of the Songs list: a picture, a name, details under it and perhaps something at the right. */
+function item(icon: string, name: string, details: string, right = '') {
   const b = document.createElement('button');
   b.className = 'menu-item lib-item';
-  const ext = name.split('.').pop()!;
+  b.innerHTML = `<span class="tile">${icon}</span><span class="mi-text"><span class="mi-name"></span>${details ? '<span class="mi-sub"></span>' : ''}</span>${right ? `<span class="mi-meta">${right}</span>` : ''}`;
+  b.querySelector('.mi-name')!.textContent = name;
+  if (details) b.querySelector('.mi-sub')!.textContent = details;
+  return b;
+}
+
+/** Put the lists away once something in them was picked. */
+function picked() {
+  closePopups();
+  leaveSongs();
+}
+
+/** Who the demo songs are by, before they've been opened once. */
+const DEMO_BY: Record<string, string> = { 'Greensleeves.gp': 'Traditional', 'Ode to Joy.gp': 'Ludwig van Beethoven', 'Drop D Groove.gp': 'Tab Trainer' };
+
+function libraryItem(name: string, onOpen: () => void, when = '') {
   // Once a song has been opened we know its real title, artist and size.
   const meta = loadMeta()[name];
   const title = meta?.title || name.replace(/\.[^.]+$/, '');
   const practised = meta ? Math.round(PracticeLog.totalFor(meta.key) / 60000) : 0;
-  const details = [meta?.artist, meta ? `${meta.tracks} track${meta.tracks === 1 ? '' : 's'} · ${meta.bars} bars` : '', practised ? `${practised} min practised` : '']
-    .filter(Boolean)
-    .join(' · ');
-  b.innerHTML = `<span class="ext">${escapeHtml(ext)}</span><span class="mi-text"><span class="mi-name"></span>${details ? `<span class="mi-sub"></span>` : ''}</span>${when ? `<span class="mi-meta">${when}</span>` : ''}`;
-  b.querySelector('.mi-name')!.textContent = title;
-  if (details) b.querySelector('.mi-sub')!.textContent = details;
+  const details = [meta ? meta.artist : DEMO_BY[name], meta ? `${plural(meta.tracks, 'track')}, ${plural(meta.bars, 'bar')}` : ''].filter(Boolean).join(', ');
+  const time = practised >= 60 ? `${Math.floor(practised / 60)} h ${practised % 60} min` : `${practised} min`;
+  const b = item(ICONS.note, title, details, practised ? time : when);
+  if (practised) b.querySelector<HTMLElement>('.mi-meta')!.title = `Practised for ${time}`;
   b.title = name;
   b.dataset.search = `${name} ${title} ${meta?.artist ?? ''}`.toLowerCase();
+  if (api.score && name === state.fileName) {
+    b.classList.add('current');
+    b.setAttribute('aria-current', 'true');
+  }
   b.onclick = () => {
-    closePopups();
+    picked();
     onOpen();
   };
   return b;
 }
 
-function addSearch(host: HTMLElement) {
+/** A heading and what's under it, hidden together when a search finds nothing there. */
+function group(title: string, items: HTMLElement[], className = '') {
+  const g = document.createElement('section');
+  g.className = `lib-group${className ? ` ${className}` : ''}`;
+  const h = document.createElement('h3');
+  h.textContent = title;
+  g.append(h, ...items);
+  return g;
+}
+
+function searchBox(host: HTMLElement) {
+  const wrap = document.createElement('div');
+  wrap.className = 'lib-search';
+  wrap.innerHTML = '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg>';
   const box = document.createElement('input');
   box.type = 'search';
-  box.className = 'lib-search';
-  box.placeholder = 'Search songs…';
+  box.placeholder = 'Search songs';
   box.setAttribute('aria-label', 'Search songs');
   box.oninput = () => {
     const q = box.value.trim().toLowerCase();
-    for (const item of host.querySelectorAll<HTMLElement>('.lib-item')) item.hidden = !!q && !item.dataset.search!.includes(q);
+    for (const g of host.querySelectorAll<HTMLElement>('.lib-group')) {
+      const items = [...g.querySelectorAll<HTMLElement>('.lib-item')];
+      for (const i of items) i.hidden = !!q && !i.dataset.search!.includes(q);
+      g.hidden = !!q && items.every((i) => i.hidden);
+    }
   };
   box.onkeydown = (e) => {
     if (e.key === 'Enter') host.querySelector<HTMLElement>('.lib-item:not([hidden])')?.click();
+    if (e.key === 'Escape' && !box.value) {
+      leaveSongs();
+      $('libraryBtn').focus({ preventScroll: true });
+    }
   };
-  host.prepend(box);
-  requestAnimationFrame(() => box.focus());
+  wrap.append(box);
+  // Ready to type, but not on a phone or tablet, where it would bring up the keyboard over the list.
+  if (window.matchMedia('(hover: hover)').matches) requestAnimationFrame(() => box.focus({ preventScroll: true }));
+  return wrap;
 }
 
-/** The Exercises entry: opens the dialog that writes exercises and backing tracks as songs. */
+/** The Exercises entry: opens the page that writes exercises and backing tracks as songs. */
 function practiceItem() {
-  const b = document.createElement('button');
-  b.className = 'menu-item lib-item practice-item';
-  b.innerHTML = `<span class="ext">${ICONS.note}</span><span class="mi-text"><span class="mi-name">Exercises…</span><span class="mi-sub">Backing tracks, scales, licks, a daily routine</span></span>`;
+  const b = item(ICONS.target, 'Exercises', 'Backing tracks, scales, licks, a daily routine');
+  b.classList.add('practice-item');
   b.dataset.search = 'practice exercises chords progression backing track scale workout licks call and response target notes chord tones one-minute changes improv routine';
   b.onclick = () => {
-    closePopups();
+    picked();
     setPractice(true);
   };
   return b;
 }
 
-export async function renderLibrary() {
-  const host = $('libraryMenu');
-  const recent = await listRecent();
-  host.replaceChildren();
-  host.insertAdjacentHTML('beforeend', '<div class="menu-label">Practice</div>');
-  host.append(practiceItem(), scalesItem());
-  if (recent.length) {
-    host.insertAdjacentHTML('beforeend', '<div class="menu-label">Recent</div>');
-    for (const r of recent) host.append(libraryItem(r.name, () => loadBytes(r.bytes, r.name), relTime(r.openedAt)));
-  }
-  host.insertAdjacentHTML('beforeend', '<div class="menu-label">Demo songs</div>');
-  for (const e of demos) host.append(libraryItem(e.name, () => loadUrl(e.url, e.name)));
-  if (import.meta.env.DEV) {
-    host.insertAdjacentHTML('beforeend', `<div class="menu-label">${sampleLabel}</div>`);
-    if (!samples.length) host.insertAdjacentHTML('beforeend', '<div class="menu-empty">No files in /samples yet.</div>');
-    for (const e of samples) host.append(libraryItem(e.name, () => loadUrl(e.url, e.name)));
-  }
-  if (recent.length + library.length > 6) addSearch(host);
-}
-
-function relTime(t: number) {
-  const m = Math.round((Date.now() - t) / 60000);
-  if (m < 1) return 'just now';
-  if (m < 60) return `${m}m ago`;
-  if (m < 1440) return `${Math.round(m / 60)}h ago`;
-  return `${Math.round(m / 1440)}d ago`;
-}
-
 /** The fretboard on its own: scales and their shapes, and the find-the-note drill (roadmap #5, #7). */
 function scalesItem() {
-  const b = document.createElement('button');
-  b.className = 'menu-item lib-item scales-item';
+  const b = item(ICONS.frets, 'Fretboard and scales', 'Pentatonic boxes, CAGED shapes, find the note');
+  b.classList.add('scales-item');
   b.dataset.search = 'fretboard scales pentatonic caged shapes find the note';
-  b.innerHTML = `<span class="ext">${ICONS.guitar}</span><span class="mi-text"><span class="mi-name">Fretboard and scales</span><span class="mi-sub">Pentatonic boxes, CAGED shapes, find the note</span></span>`;
   b.onclick = () => {
-    closePopups();
+    picked();
     openScales();
   };
   return b;
 }
 
-async function renderEmptyList() {
-  const host = $('emptySamples');
+const WITHOUT_TAB = 'Practise without a tab';
+const shipped = (list: LibraryEntry[]) => list.map((e) => libraryItem(e.name, () => loadUrl(e.url, e.name)));
+const recentItems = (list: Awaited<ReturnType<typeof listRecent>>) => list.map((r) => libraryItem(r.name, () => loadBytes(r.bytes, r.name), relTime(r.openedAt)));
+
+/** Fill the Songs panel: your own files first once there are some. */
+export async function renderLibrary() {
+  const host = $('libraryMenu');
   const recent = await listRecent();
-  host.replaceChildren();
-  if (recent.length) {
-    host.insertAdjacentHTML('beforeend', '<div class="menu-label">Pick up where you left off</div>');
-    for (const r of recent.slice(0, 4)) host.append(libraryItem(r.name, () => loadBytes(r.bytes, r.name), relTime(r.openedAt)));
-  }
-  host.insertAdjacentHTML('beforeend', '<div class="menu-label">Practice without a tab</div>');
-  host.append(practiceItem(), scalesItem());
-  for (const [label, list] of [['Demo songs', demos], [sampleLabel, samples]] as const) {
-    if (!list.length) continue;
-    host.insertAdjacentHTML('beforeend', `<div class="menu-label">${label}</div>`);
-    for (const e of list) host.append(libraryItem(e.name, () => loadUrl(e.url, e.name)));
-  }
+  const yours = group('Your files', recentItems(recent));
+  if (!recent.length) yours.insertAdjacentHTML('beforeend', '<p class="hint">Songs you open show up here, with the time you’ve practised each one.</p>');
+  const open = document.createElement('button');
+  open.className = 'btn lib-open';
+  open.innerHTML = `${ICONS.open}Open file`;
+  open.onclick = openPicker;
+  yours.append(open);
+  const rest = [group('Demo songs', shipped(demos)), group(WITHOUT_TAB, [practiceItem(), scalesItem()])];
+  if (samples.length) rest.push(group(sampleLabel, shipped(samples)));
+  host.replaceChildren(searchBox(host), ...(recent.length ? [yours, ...rest] : [...rest, yours]));
+}
+
+function relTime(t: number) {
+  const m = Math.round((Date.now() - t) / 60000);
+  if (m < 1) return 'just now';
+  if (m < 60) return `${m} min ago`;
+  if (m < 1440) return `${Math.round(m / 60)} h ago`;
+  const d = Math.round(m / 1440);
+  return d === 1 ? 'yesterday' : `${d} days ago`;
+}
+
+/** The start screen's songs. */
+async function renderEmptyList() {
+  const recent = await listRecent();
+  $('emptySamples').replaceChildren(
+    group('Songs', [...recentItems(recent.slice(0, 4)), ...shipped(demos)]),
+    group(WITHOUT_TAB, [practiceItem(), scalesItem()]),
+    ...(samples.length ? [group(sampleLabel, shipped(samples))] : []),
+  );
 }
 
 export async function loadUrl(url: string, name: string) {
@@ -205,7 +240,10 @@ export function init() {
 
   $<HTMLInputElement>('fileInput').onchange = async (e) => {
     const file = (e.target as HTMLInputElement).files?.[0];
-    if (file) loadBytes(new Uint8Array(await file.arrayBuffer()), file.name, true);
+    if (file) {
+      picked();
+      loadBytes(new Uint8Array(await file.arrayBuffer()), file.name, true);
+    }
     (e.target as HTMLInputElement).value = '';
   };
 

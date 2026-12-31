@@ -110,7 +110,7 @@ check(songKeyAfter === songKeyBefore, 'its saved state stays under the same song
 await page.click('#libraryBtn');
 await page.click('#libraryMenu .practice-item');
 await page.waitForSelector('#practiceModal:not([hidden])');
-await page.selectOption('#px-type', 'changes');
+await page.click('#pxTypes [data-type=changes]');
 await page.selectOption('#px-a', 'D/F♯');
 await page.selectOption('#px-b', 'Cadd9');
 let pair = await cards('#cmPair');

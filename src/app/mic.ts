@@ -3,12 +3,13 @@ import { MidiInput } from '../midiInput';
 import { type PitchReading } from '../pitch';
 import { pluck } from '../pluck';
 import { toast } from '../toast';
+import { stringColor } from '../strings';
 import { noteName, tuningInfo } from '../tuning';
 import { makeTargets, type TargetMode, type TargetResult, type TargetTally } from '../targetGame';
 import { exerciseOf } from '../practice/score';
 import { targetNotesExercise } from '../practice/targetNotes';
 import { type WaitStatus } from '../waitMode';
-import { $, api, app, type Beat, closePopups, escapeHtml, prefs, state } from './ctx';
+import { $, api, app, type Beat, closePopups, escapeHtml, ICONS, prefs, state } from './ctx';
 import { changesOn } from './changes';
 import { drillOn, setDrill } from './drill';
 import { callExercise, echoRounds, resetEcho } from './echo';
@@ -227,15 +228,18 @@ export function renderTargetStatus() {
   const last = r
     ? `<span class="wp-last ${r.hit ? 'hit' : 'miss'}">${r.hit ? '✓' : '✗'} ${r.heard === null ? 'nothing heard' : `${spellPc(r.heard)}${r.heardRole ? ` (${r.heardRole})` : ''}`} on ${escapeHtml(r.target.chord.name)}</span>`
     : '';
-  pill.innerHTML = `<span class="wp-mic"></span>${aim}<span class="wp-heard" title="What the microphone hears"><span class="wp-level"></span>hearing <i>–</i></span>${last}<span class="wp-stats"><b>${tl.hits}</b> hit · <b>${tl.misses}</b> missed${tl.streak > 1 ? ` · streak <b>${tl.streak}</b>` : ''}</span>`;
+  pill.innerHTML = `<span class="wp-aim">${aim}</span>${HEARD}${last}<span class="wp-stats"><b>${tl.hits}</b> hit, <b>${tl.misses}</b> missed${tl.streak > 1 ? `, streak <b>${tl.streak}</b>` : ''}</span>`;
 }
+
+/** The part of the wait bar that shows what the microphone hears (see showHeard). */
+export const HEARD = `<span class="wp-heard" title="What the microphone hears">${ICONS.mic}<span class="wp-level"></span><span>hearing <i>–</i></span></span>`;
 
 function describeTarget(beat: Beat) {
   const staff = beat.voice.bar.staff;
   const notes = beat.notes.filter((n) => n.fret >= 0 && !n.isDead && !n.isTieDestination);
   const names = notes.map((n) => noteName(n.realValue + state.pitch));
-  const where = notes.length === 1 ? ` · string ${staff.tuning.length - notes[0].string + 1}, ${notes[0].fret ? `fret ${notes[0].fret}` : 'open'}` : '';
-  return `${names.join(' ')}${where}`;
+  const where = notes.length === 1 ? `, string ${staff.tuning.length - notes[0].string + 1}, ${notes[0].fret ? `fret ${notes[0].fret}` : 'open'}` : '';
+  return `${names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names.join('')}${where}`;
 }
 
 export function renderWaitStatus(s: WaitStatus) {
@@ -246,14 +250,14 @@ export function renderWaitStatus(s: WaitStatus) {
   }
   pill.classList.add('show');
   pill.classList.toggle('waiting', !!s.waiting);
-  const stats = `<span class="wp-heard" title="What the microphone hears"><span class="wp-level"></span>hearing <i>–</i></span><span class="wp-stats"><b>${s.inTime}</b> in time · <b>${s.waited}</b> waited</span>`;
+  const stats = `${HEARD}<span class="wp-stats"><b>${s.inTime}</b> in time, <b>${s.waited}</b> waited</span>`;
   if (s.waiting) {
-    pill.innerHTML = `<span class="wp-dot"></span>Your turn: <b>${escapeHtml(describeTarget(s.waiting.beat))}</b>${stats}`;
+    pill.innerHTML = `<span class="wp-aim">Your turn: <b>${escapeHtml(describeTarget(s.waiting.beat))}</b></span>${stats}`;
     if (app.classList.contains('show-fretboard')) fretboard.show(fretNotes(s.waiting.beat));
   } else if (s.next) {
-    pill.innerHTML = `<span class="wp-mic"></span>Listening · next <b>${escapeHtml(describeTarget(s.next.beat))}</b>${stats}`;
+    pill.innerHTML = `<span class="wp-aim">Next: <b>${escapeHtml(describeTarget(s.next.beat))}</b></span>${stats}`;
   } else {
-    pill.innerHTML = `<span class="wp-mic"></span>Listening${stats}`;
+    pill.innerHTML = `<span class="wp-aim">Listening</span>${stats}`;
   }
 }
 
@@ -289,6 +293,8 @@ export function renderWaitHearing(r: PitchReading) {
 
 // Tuner
 let tunerStrings: number[] = [];
+/** Colour classes of the strings above, low to high. */
+let tunerColors: string[] = [];
 
 export function setTuner(open: boolean) {
   closePopups();
@@ -298,23 +304,27 @@ export function setTuner(open: boolean) {
   const staff = track?.staves[0];
   const tun = track ? tuningInfo(track) : null;
   tunerStrings = staff && tun ? [...staff.tuning].reverse().map((m) => m + staff.capo) : [40, 45, 50, 55, 59, 64];
-  $('tunerTuning').textContent = tun ? `· ${tun.name}${tun.capo ? ` · capo ${tun.capo}` : ''}` : '· Standard';
+  $('tunerTuning').textContent = tun ? `${tun.name}${tun.capo ? `, capo ${tun.capo}` : ''}` : 'Standard';
+  const tuning = staff && tun ? staff.tuning : [];
+  tunerColors = tunerStrings.map((_, i) => `st-${stringColor(tunerStrings.length - 1 - i, tuning)}`);
   const host = $('tunerStrings');
   host.replaceChildren();
   tunerStrings.forEach((m, i) => {
     const b = document.createElement('button');
-    b.className = 'tuner-string';
+    b.className = `tuner-string ${tunerColors[i]}`;
     b.innerHTML = `<b>${noteName(m)}</b><span>${tunerStrings.length - i}</span>`;
     b.title = `Play reference ${noteName(m)}`;
     b.onclick = () => pluck(m);
     host.append(b);
   });
   if (!$('tunerTicks').childElementCount) {
-    for (let c = -50; c <= 50; c += 10) {
+    // A tick every 5 cents, longer every 25, with "in tune" the longest.
+    for (let c = -50; c <= 50; c += 5) {
       const a = (c / 50) * (Math.PI / 2.6);
-      const [x1, y1, x2, y2] = [150 + Math.sin(a) * 112, 150 - Math.cos(a) * 112, 150 + Math.sin(a) * (c % 50 === 0 || c === 0 ? 98 : 104), 150 - Math.cos(a) * (c % 50 === 0 || c === 0 ? 98 : 104)];
+      const inner = c === 0 ? 108 : c % 25 === 0 ? 113 : 121;
+      const [x1, y1, x2, y2] = [150 + Math.sin(a) * 134, 150 - Math.cos(a) * 134, 150 + Math.sin(a) * inner, 150 - Math.cos(a) * inner];
       const l = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-      Object.entries({ x1, y1, x2, y2, class: 'td-tick' }).forEach(([k, v]) => l.setAttribute(k, String(v)));
+      Object.entries({ x1, y1, x2, y2, class: c === 0 ? 'td-tick td-zero' : Math.abs(c) <= 5 ? 'td-tick td-near' : 'td-tick' }).forEach(([k, v]) => l.setAttribute(k, String(v)));
       $('tunerTicks').append(l);
     }
   }
@@ -334,12 +344,14 @@ export function renderTuner(r: PitchReading) {
   smoothCents = smoothCents * 0.6 + cents * 0.4;
   note.textContent = noteName(nearest);
   const inTune = Math.abs(smoothCents) < 5;
-  $('tunerCents').textContent = inTune ? `In tune · ${r.freq.toFixed(1)} Hz` : `${smoothCents > 0 ? '+' : '−'}${Math.abs(smoothCents).toFixed(0)} cents ${smoothCents > 0 ? 'sharp' : 'flat'} · ${r.freq.toFixed(1)} Hz`;
+  $('tunerCents').textContent = inTune ? `In tune, ${r.freq.toFixed(1)} Hz` : `${Math.abs(smoothCents).toFixed(0)} cents ${smoothCents > 0 ? 'sharp' : 'flat'}, ${r.freq.toFixed(1)} Hz`;
   $('tunerModal').classList.toggle('in-tune', inTune);
   const angle = (Math.max(-50, Math.min(50, smoothCents)) / 50) * (180 / 2.6);
   $('tunerNeedle').setAttribute('transform', `rotate(${angle} 150 150)`);
   let closest = 0;
   tunerStrings.forEach((m, i) => Math.abs(r.midi - m) < Math.abs(r.midi - tunerStrings[closest]) && (closest = i));
+  // The needle takes the colour of the string you're on.
+  $('tunerDial').setAttribute('class', `tuner-svg ${tunerColors[closest]}`);
   $('tunerStrings').querySelectorAll('.tuner-string').forEach((b, i) => b.classList.toggle('near', i === closest && Math.abs(r.midi - tunerStrings[closest]) < 1.5));
 }
 

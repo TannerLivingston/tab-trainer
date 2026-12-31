@@ -1,5 +1,6 @@
 // Tracks: which are shown, mute/solo/volume, and the activity lights.
 import * as alphaTab from '@coderline/alphatab';
+import { stringColor } from '../strings';
 import { tuningInfo } from '../tuning';
 import { chordList, markChord } from './chordSheet';
 import { $, api, app, escapeHtml, ICONS, state, type Track } from './ctx';
@@ -34,9 +35,11 @@ export function buildTrackList() {
     const staff = track.staves[0];
     let sub = '';
     if (tun) {
-      sub = `<span class="tuning">${tun.notes}</span>`;
+      // Low to high, each string's name in its colour.
+      const names = tun.notes.split(' ');
+      sub = `<span class="tuning">${names.map((name, i) => `<b class="st-${stringColor(names.length - 1 - i, staff.tuning)}">${name}</b>`).join(' ')}</span>`;
       const tags = [tun.isStandard ? '' : tun.name, tun.capo ? `Capo ${tun.capo}` : ''].filter(Boolean);
-      if (tags.length) sub = `<span class="tag">${escapeHtml(tags.join(' · '))}</span><br>${sub}`;
+      if (tags.length) sub = `<span class="tag">${escapeHtml(tags.join(', '))}</span> ${sub}`;
     } else if (staff?.isPercussion) {
       sub = 'Drum kit';
     } else {
